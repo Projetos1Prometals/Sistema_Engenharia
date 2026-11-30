@@ -31,15 +31,57 @@ function carregarSupabase() {
   return carregando;
 }
 
-// Login na Instrução de Processo; devolve o cliente do Supabase (sessão só na memória desta página)
-export async function entrarInstrucao(email, senha) {
+// Pedido do usuário: puxar tudo sozinho. A Instrução só deixa ler com login, então o login é feito
+// uma vez e a sessão do Supabase fica guardada neste navegador (localStorage, chave STORAGE_KEY;
+// a senha não é guardada). "Desconectar" (sairInstrucao) apaga a sessão.
+const STORAGE_KEY = 'pmt-instrucao-sessao';
+let cliente = null;
+async function supabase() {
   await carregarSupabase();
-  const supa = window.supabase.createClient(SUPA_URL, SUPA_KEY, {
-    auth: { persistSession: false, autoRefreshToken: false, storageKey: 'pmt-instrucao-leitura' },
+  if (!cliente) cliente = window.supabase.createClient(SUPA_URL, SUPA_KEY, {
+    auth: { persistSession: true, autoRefreshToken: true, storageKey: STORAGE_KEY },
   });
+  return cliente;
+}
+// Há login guardado? Não carrega nada da internet se nunca foi feito login neste navegador.
+export function temSessaoGuardada() {
+  try { return !!localStorage.getItem(STORAGE_KEY); } catch { return false; }
+}
+// Cliente do Supabase com sessão válida, ou null (nunca entrou, ou a sessão venceu)
+export async function sessaoInstrucao() {
+  if (!temSessaoGuardada()) return null;
+  const supa = await supabase();
+  const { data } = await supa.auth.getSession();
+  return data && data.session ? supa : null;
+}
+export async function emailInstrucao() {
+  const supa = await sessaoInstrucao();
+  if (!supa) return '';
+  const { data } = await supa.auth.getSession();
+  return (data.session && data.session.user && data.session.user.email) || '';
+}
+// Login na Instrução de Processo (fica guardado neste navegador); devolve o cliente do Supabase
+export async function entrarInstrucao(email, senha) {
+  const supa = await supabase();
   const { error } = await supa.auth.signInWithPassword({ email, password: senha });
   if (error) throw new Error(/invalid/i.test(error.message) ? 'e-mail ou senha da Instrução de Processo errados' : error.message);
   return supa;
+}
+export async function sairInstrucao() {
+  if (temSessaoGuardada()) { const supa = await supabase(); await supa.auth.signOut().catch(() => {}); }
+  try { localStorage.removeItem(STORAGE_KEY); } catch { /* sem localStorage */ }
+}
+
+// Fotos que existem na Instrução: Set de "n:slot" (só as chaves, sem baixar as imagens)
+export async function chavesDeFotos(supa) {
+  const out = new Set(), pag = 1000;
+  for (let de = 0; ; de += pag) {
+    const { data, error } = await supa.from('kv').select('key').like('key', 'p:%').range(de, de + pag - 1);
+    if (error) throw error;
+    (data || []).forEach(({ key }) => { const m = /^p:(\d+):(\w+)$/.exec(key); if (m) out.add(m[1] + ':' + m[2]); });
+    if (!data || data.length < pag) break;
+  }
+  return out;
 }
 
 async function listar(supa, prefixo) {

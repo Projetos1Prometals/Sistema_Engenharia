@@ -26,7 +26,7 @@ em português. Visão geral e passo a passo de instalação: `LEIA-ME.md`.
 
 ## Versão (cache do navegador)
 - **Um número só** para tudo: `VERSAO` em `comum/casca.js` = o `?v=` de **todos** os `import`, `<script>` e `<link>`
-  (hoje 2.0.5). Ao mudar qualquer .js/.css, suba a versão em todos de uma vez
+  (hoje 2.0.6). Ao mudar qualquer .js/.css, suba a versão em todos de uma vez
   (`sed -i -E "s/\?v=[0-9]+\.[0-9]+\.[0-9]+/?v=X.Y.Z/g"` nos .js/.html), para o navegador não misturar arquivos novos com
   antigos do cache (e `casca.js`/`banco.js` não virarem duas cópias, o que quebra o acesso carregado).
 
@@ -135,7 +135,7 @@ fundo branco, bordas pretas finas, cabeçalhos cinza.
   O CSS de impressão esconde tudo de `#conteudo` menos `.folha-wrap`. Campos da retirada em branco saem como linha.
 - **Fotos** do modelo: `fotos: [{id, tipo, fase}]`, tipo `frente` / `traseira` / `macho` (opcional) / `outra`; `fase: 'saida'` = foto que o
   comercial tira na devolução (sem `fase` = **entrada**: da Instrução de Processo / da chegada). A ficha mostra os dois quadros
-  (Entrada por tipo, com o botão "Puxar da Instrução de Processo" = `puxarFotosIP()` em `ficha_modelo.js`: IP pelo `ip` ou pelo
+  (Entrada por tipo, puxada sozinha da Instrução — ver abaixo — ou pelo botão "Puxar da Instrução de Processo": IP pelo `ip` ou pelo
   código do produto, só as que faltam; Saída = uma galeria só, `tipo: 'outra'`, "Adicionar" para mais fotos; a fase muda na janela da foto); no documento de devolução já vêm marcadas só as de saída, se o modelo tiver;
   a página do produto mostra as de entrada (sem elas, as de saída). Pedido do usuário, 2026-11-30. Reduzidas no
   navegador (~1280 px, ~150 KB JPEG, `reduzir()`) e gravadas com `banco.salvarArquivo('mcli_…')` (no Firebase em pedaços
@@ -145,13 +145,18 @@ fundo branco, bordas pretas finas, cabeçalhos cinza.
   **`produto/index.html?codigo=<código>`** (descrição, referência/desenho, cliente, liga, partes, material, localização, situação, fotos
   frente/traseira/macho). A Instrução de Processo vai abrir
   `…/modelos_clientes/produto/index.html?codigo=<código>` (o endereço antigo `…/modelos-clientes/index.html#/produto/<código>` ainda funciona pelo `404.html`; quem abre precisa de login e de "Modelos de clientes" ao menos "Só ver").
-- **Da Instrução de Processo** (`instrucao.js`, botão em Importar / Exportar): pede o login da Instrução (Supabase,
-  sessão só na memória), lê `kv` (`ip:<n>:data` + `cfg:ips`) e traz as IPs com `peca.destino` = "Retorno para o cliente"
+- **Da Instrução de Processo** (`instrucao.js` = leitura do Supabase; `sincronizar_ip.js` = gravação aqui): lê `kv`
+  (`ip:<n>:data` + `cfg:ips`; fotos `p:<n>:<slot>`, dataURL) e traz as IPs com `peca.destino` = "Retorno para o cliente"
   (ou o antigo "Volta para o dono"): cliente (criado pelo nome), `codProduto`, descrição, liga, `ip` = nº, e as fotos
-  `caixa_frente`/`caixa_traseira`/`macho` → frente/traseira/macho. IP já trazida (mesmo `ip`, ou mesmo código do produto)
-  só completa campos vazios e fotos que faltam. **IPs de outro destino** (pedido do usuário, 2026-11-30) só se **vinculam**
-  (`ip`, campos vazios, fotos) ao modelo já cadastrado com o mesmo `codProduto` e sem IP — nunca criam modelo; código em
-  várias IPs: vale a de cliente ou, sem ela, a mais nova (`ipsParaTrazer()`). Nunca grava na Instrução de Processo.
+  `caixa_frente`/`caixa_traseira`/`macho` → frente/traseira/macho de **entrada**. IP já trazida (mesmo `ip`, ou mesmo código
+  do produto) só completa campos vazios e fotos que faltam. **IPs de outro destino** só se **vinculam** ao modelo já cadastrado
+  com o mesmo `codProduto` e sem IP — nunca criam modelo; código em várias IPs: vale a de cliente ou, sem ela, a mais nova
+  (`ipsParaTrazer()`). Modelo criado de IP tem id `ip-<n>` (chegada `ip-<n>-entrada`), para dois navegadores não duplicarem.
+  **Automático** (pedido do usuário, 2026-11-30): a Instrução não deixa ler sem login (RLS), então o login é feito **uma vez por
+  navegador** (Importar / Exportar → "Conectar…", ou o botão da ficha) e a sessão do Supabase fica no localStorage
+  (`pmt-instrucao-sessao`; a senha não). Daí, toda tela do módulo, ao abrir (quem edita), roda `sincronizarAuto()` (no máximo
+  a cada 10 min, `pmt_ip_sinc`) e a ficha puxa na hora as fotos de entrada que faltam (`puxarFotosDoModelo()`). Tudo passa
+  por uma fila (`naFila`) para não puxar a mesma foto duas vezes. "Desconectar" apaga a sessão. Nunca grava na Instrução.
 - Permissão: **uma tela só**, `modelosClientes` (ver/editar), para o módulo inteiro. Regras: `leMcli()` / `editaMcli()`.
   comercial2@ (e o admin) editam: `semearAcessos()` grava o comercial2@ com só `modelosClientes: 'editar'`.
 

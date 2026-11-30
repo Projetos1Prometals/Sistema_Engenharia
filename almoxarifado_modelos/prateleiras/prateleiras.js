@@ -2,9 +2,9 @@
 //  almoxarifado_modelos/prateleiras/prateleiras.js — tela Prateleiras (mapa)
 //  Onde está cada modelo; vaga livre clicada: pôr um modelo ou cadastrar um novo.
 // =====================================================================
-import { aviso, janela, esc, icone, podeEditar, filtroDaTela } from '../../comum/casca.js?v=2.0.5';
-import { normCodigo, situacao, posicoesDaRua } from '../regras.js?v=2.0.5';
-import { S, C, ED, url, iniciarTela, aoMudarDados, kpi, somenteLeitura, evento, gravarModelo } from '../base_modelos.js?v=2.0.5';
+import { aviso, janela, esc, icone, podeEditar, filtroDaTela } from '../../comum/casca.js?v=2.0.6';
+import { normCodigo, situacao, posicoesDaRua } from '../regras.js?v=2.0.6';
+import { S, C, ED, url, iniciarTela, aoMudarDados, kpi, somenteLeitura, evento, gravarModelo } from '../base_modelos.js?v=2.0.6';
 
 const f = filtroDaTela('prateleiras', { q: '' });
 // Editar das Prateleiras = pôr um modelo sem posição numa vaga livre

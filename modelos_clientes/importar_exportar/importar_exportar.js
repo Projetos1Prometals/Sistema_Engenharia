@@ -3,20 +3,23 @@
 //  Clientes e modelos por planilha (Excel/CSV/colado), IPs de cliente da
 //  Instrução de Processo e a saída em planilha (.xlsx) ou cópia (.json).
 // =====================================================================
-import * as banco from '../../comum/banco.js?v=2.0.5';
-import { aviso, janela, esc, fmtData, icone, hoje, baixarArquivo } from '../../comum/casca.js?v=2.0.5';
-import { fmtDataHora } from '../folha_devolucao.js?v=2.0.5';
-import { enviarFotos, faseDaFoto } from '../fotos.js?v=2.0.5';
-import { entrarInstrucao, lerIPs, fotoDaIP, FOTOS_IP } from '../instrucao.js?v=2.0.5';
+import * as banco from '../../comum/banco.js?v=2.0.6';
+import { aviso, janela, esc, fmtData, icone, hoje, baixarArquivo } from '../../comum/casca.js?v=2.0.6';
+import { fmtDataHora } from '../folha_devolucao.js?v=2.0.6';
+import { sessaoInstrucao, lerIPs, emailInstrucao, sairInstrucao, temSessaoGuardada } from '../instrucao.js?v=2.0.6';
+import { modeloDaIP, ipsParaTrazer, importarIPs, textoResultado, janelaLoginInstrucao, sincronizarAuto } from '../sincronizar_ip.js?v=2.0.6';
 import {
   CAMPOS_IMPORTACAO, autoMapear, paraData, textoCelula, arrumarCep, arrumarCnpj, separarTitulos,
   lerArquivoPlanilha, lerTextoColado, montarXlsx, norm, digitos,
-} from '../planilha.js?v=2.0.5';
+} from '../planilha.js?v=2.0.6';
 import {
   S, C, ED, COL, STATUS, DEV_STATUS, EV, iniciarTela, mostrar, registrarAcoes, redesenhar,
   cli, prefixo, autorDe, novoId, agoraISO, proximoCodigo, semMeta, eventosOrdenados,
-} from '../base_mcli.js?v=2.0.5';
+} from '../base_mcli.js?v=2.0.6';
 
+// e-mail do login da Instrução guardado neste navegador ('' = não conectado)
+let ipConta = '';
+if (temSessaoGuardada()) emailInstrucao().then(e => { ipConta = e; redesenhar(); }).catch(() => {});
 const imp = { tipo: 'modelos', titulos: [], linhas: [], mapa: {}, nome: '', rodando: false, progresso: 0, resultado: null };
 registrarAcoes({
   'imp-tipo': t => { imp.tipo = t.dataset.v; imp.mapa = autoMapear(imp.tipo, imp.titulos); imp.resultado = null; redesenhar(); },
@@ -27,6 +30,9 @@ registrarAcoes({
   'exp-json': () => exportarJson(),
   'exp-modelo': t => exportarPlanilhaModelo(t),
   'ip-importar': () => janelaInstrucao(),
+  'ip-conectar': () => janelaLoginInstrucao(() => { emailInstrucao().then(e => { ipConta = e; redesenhar(); }); sincronizarAuto({ forcar: true }); }),
+  'ip-sinc': () => { aviso('Sincronizando com a Instrução de Processo…'); sincronizarAuto({ forcar: true }).then(r => { if (!r) aviso('Não foi possível sincronizar: a sessão da Instrução venceu (conecte de novo) ou está sem internet.', 'erro'); else if (!r.criados && !r.completados && !r.falhas) aviso('Tudo em dia com a Instrução de Processo.'); }); },
+  'ip-sair': async () => { await sairInstrucao(); ipConta = ''; redesenhar(); aviso('Desconectado da Instrução de Processo neste navegador.'); },
 });
 iniciarTela({ menu: 'mcli-planilha', desenhar: paginaPlanilha });
 
@@ -66,9 +72,13 @@ function paginaPlanilha() {
       </div></div>` : ''}` : ''}
       ${ED ? `<div class="cartao so-ed"><h2>Da Instrução de Processo</h2><div class="corpo">
         <p class="mut" style="margin-top:0">Traz as IPs com <b>Destino do molde = Retorno para o cliente</b>: cliente, código do produto, descrição, liga e as fotos
-          (caixa frente, caixa traseira e macho). As IPs com outro destino só se <b>vinculam</b> ao modelo já cadastrado aqui com o mesmo
-          <b>código do produto</b> (não criam modelo novo). Pode rodar de novo: IP já trazida não é duplicada, só completa o que estiver em branco aqui. Nada é mudado na Instrução de Processo.</p>
-        <div class="mc-acoes"><button class="btn" data-acao="ip-importar">${icone('baixar')} Importar da Instrução de Processo…</button></div>
+          (caixa frente, caixa traseira e macho, nas fotos de <b>entrada</b>). As IPs com outro destino só se <b>vinculam</b> ao modelo já cadastrado aqui com o mesmo
+          <b>código do produto</b> (não criam modelo novo). IP já trazida não é duplicada, só completa o que estiver em branco aqui. Nada é mudado na Instrução de Processo.</p>
+        ${ipConta ? `<div class="faixa">Conectado como <b>${esc(ipConta)}</b>: neste navegador, as telas de Modelos de clientes puxam tudo sozinhas ao abrir (no máximo a cada 10 minutos).</div>`
+          : `<div class="faixa lar">Não conectado neste navegador. Conecte uma vez com o login da Instrução de Processo e, daí em diante, tudo é puxado sozinho.</div>`}
+        <div class="mc-acoes">${ipConta
+          ? `<button class="btn pri" data-acao="ip-sinc">${icone('baixar')} Sincronizar agora</button><button class="btn" data-acao="ip-importar">Ver as IPs e importar…</button><button class="btn" data-acao="ip-sair">Desconectar</button>`
+          : `<button class="btn pri" data-acao="ip-conectar">${icone('baixar')} Conectar à Instrução de Processo…</button>`}</div>
       </div></div>` : ''}
       <div class="cartao"><h2>Exportar</h2><div class="corpo">
         <p class="mut" style="margin-top:0">Planilha com modelos, clientes, devoluções e histórico, ou uma cópia completa em JSON.</p>
@@ -139,56 +149,24 @@ async function rodarImportacao() {
   aviso(`Importação concluída: ${res.criados} criado(s), ${res.atualizados} atualizado(s).`);
 }
 
-// ---------- Da Instrução de Processo (instrucao.js) ----------
-// IP já trazida = modelo com o mesmo nº de IP (campo ip) ou, sem ele, o mesmo código do produto
-function modeloDaIP(ip) {
-  const todos = [...S.modelos.values()];
-  return todos.find(m => Number(m.ip) === ip.n)
-    || (ip.codigo && todos.find(m => !m.ip && m.codProduto && norm(m.codProduto) === norm(ip.codigo))) || null;
+// ---------- Da Instrução de Processo (instrucao.js + sincronizar_ip.js) ----------
+// O login fica guardado neste navegador: depois dele, as telas do módulo sincronizam sozinhas.
+async function janelaInstrucao() {
+  const supa = await sessaoInstrucao();
+  if (!supa) return janelaLoginInstrucao(buscarIPs);
+  buscarIPs(supa);
 }
-// Das IPs lidas: todas as de cliente + as de outro destino que tenham modelo já cadastrado aqui com o
-// mesmo código do produto (essas só vinculam). Código em várias IPs: vale a de cliente ou, sem ela, a mais nova.
-function ipsParaTrazer(todas) {
-  const cli = todas.filter(ip => ip.deCliente);
-  const codCli = new Set(cli.map(ip => norm(ip.codigo)).filter(Boolean));
-  const outras = new Map();
-  for (const ip of todas) {   // vem em ordem de nº: a mais nova sobrescreve
-    if (ip.deCliente || !ip.codigo || codCli.has(norm(ip.codigo))) continue;
-    if (modeloDaIP(ip)) outras.set(norm(ip.codigo), ip);
+async function buscarIPs(supa) {
+  try {
+    aviso('Lendo a Instrução de Processo…');
+    const ips = ipsParaTrazer(await lerIPs(supa));
+    janelaIPsEncontradas(supa, ips);
+  } catch (e) {
+    console.error(e);
+    aviso('Não foi possível ler a Instrução de Processo: ' + (e.message || e), 'erro');
   }
-  return [...cli, ...outras.values()].sort((a, b) => a.n - b.n);
 }
-function janelaInstrucao() {
-  janela({
-    titulo: 'Importar da Instrução de Processo',
-    html: `<p class="mut" style="margin-top:0">Use o login da Instrução de Processo. Ele só serve para ler as IPs agora: não fica guardado.</p>
-      <div class="mc-form">
-        <label class="campo l2">E-mail<input class="ent" id="ipEmail" type="email" autocomplete="off"></label>
-        <label class="campo l2">Senha<input class="ent" id="ipSenha" type="password" autocomplete="off"></label>
-        <label class="l3"><input type="checkbox" id="ipFotos" checked> Trazer as fotos (caixa frente, caixa traseira e macho)</label>
-      </div>`,
-    botoes: [
-      { texto: 'Cancelar' },
-      { texto: 'Buscar IPs', cls: 'pri', acao: async el => {
-        const email = el.querySelector('#ipEmail').value.trim(), senha = el.querySelector('#ipSenha').value, fotos = el.querySelector('#ipFotos').checked;
-        if (!email || !senha) { aviso('Preencha o e-mail e a senha da Instrução de Processo.', 'erro'); return false; }
-        el.querySelectorAll('footer button').forEach(b => { b.disabled = true; });
-        try {
-          aviso('Lendo a Instrução de Processo…');
-          const supa = await entrarInstrucao(email, senha);
-          const ips = ipsParaTrazer(await lerIPs(supa));
-          setTimeout(() => janelaIPsEncontradas(supa, ips, fotos), 30);
-        } catch (e) {
-          console.error(e);
-          aviso('Não foi possível ler a Instrução de Processo: ' + (e.message || e), 'erro');
-          el.querySelectorAll('footer button').forEach(b => { b.disabled = false; });
-          return false;
-        }
-      } },
-    ],
-  });
-}
-function janelaIPsEncontradas(supa, ips, fotos) {
+function janelaIPsEncontradas(supa, ips) {
   if (!ips.length) { aviso('Nenhuma IP com destino "Retorno para o cliente" nem com código do produto igual ao de um modelo daqui.', 'erro'); return; }
   const linhas = ips.map(ip => ({ ip, m: modeloDaIP(ip) }));
   const novos = linhas.filter(l => !l.m).length;
@@ -196,7 +174,7 @@ function janelaIPsEncontradas(supa, ips, fotos) {
   janela({
     titulo: `Instrução de Processo: ${ips.length} IP(s)`, larga: true,
     html: `<p class="mut" style="margin-top:0">${novos} nova(s) de cliente viram modelo “Na empresa” com a chegada no histórico; ${ips.length - novos} já cadastrada(s) aqui
-      (${vinc} com outro destino, achadas pelo código do produto) ficam vinculadas à IP e só completam o que estiver em branco${fotos ? ' (e as fotos que faltarem)' : ''}. Cliente que ainda não existe é criado pelo nome.</p>
+      (${vinc} com outro destino, achadas pelo código do produto) ficam vinculadas à IP e só completam o que estiver em branco (e as fotos de entrada que faltarem). Cliente que ainda não existe é criado pelo nome.</p>
       <div class="tab-wrap"><table class="tab"><thead><tr><th>IP</th><th>Código do produto</th><th>Cliente</th><th>Descrição</th><th>Liga</th><th>Destino</th><th>Aqui</th></tr></thead><tbody>
         ${linhas.map(({ ip, m }) => `<tr><td>${ip.n}</td><td>${esc(ip.codigo)}</td><td>${esc(ip.cliente || '—')}</td><td>${esc(ip.descricao)}</td><td>${esc(ip.liga)}</td><td>${esc(ip.destino || '—')}</td>
           <td>${m ? `${Number(m.ip) === ip.n ? 'já vinculada' : 'vincular'}: <b>${esc(m.codigo)}</b>` : '<span class="ok">novo</span>'}</td></tr>`).join('')}
@@ -205,77 +183,12 @@ function janelaIPsEncontradas(supa, ips, fotos) {
       { texto: 'Cancelar' },
       { texto: `Importar ${ips.length} IP(s)`, cls: 'pri', acao: el => {
         el.querySelectorAll('footer button').forEach(b => { b.disabled = true; });
-        importarIPs(supa, ips, fotos);
+        importarIPs(supa, ips, { progresso: t => aviso(t) })
+          .then(r => aviso(textoResultado(r), r.falhas ? 'erro' : undefined))
+          .catch(e => { console.error(e); aviso('Falha ao importar: ' + (e.message || e), 'erro'); });
       } },
     ],
   });
-}
-async function importarIPs(supa, ips, comFotos) {
-  const res = { criados: 0, completados: 0, clientes: 0, fotos: 0, falhas: 0 };
-  const agora = agoraISO();
-  const porNome = new Map([...S.clientes.values()].filter(c => c.nome).map(c => [norm(c.nome), c.id]));
-  const codigos = [...S.modelos.values()].map(m => m.codigo);
-  const fotosFaltando = async (n, jaTem) => {
-    const out = [];
-    if (!comFotos) return out;
-    for (const [slot, tipo] of Object.entries(FOTOS_IP)) {
-      if (jaTem.has(tipo)) continue;
-      try {
-        const blob = await fotoDaIP(supa, n, slot);
-        if (!blob) continue;
-        const [id] = await enviarFotos([blob]);
-        out.push({ id, tipo }); res.fotos++;
-      } catch (e) { console.warn('foto da IP', n, slot, e); res.falhas++; }
-    }
-    return out;
-  };
-  for (let i = 0; i < ips.length; i++) {
-    const ip = ips[i];
-    aviso(`Importando IP ${ip.n} (${i + 1} de ${ips.length})…`);
-    try {
-      const ops = [];
-      const m = modeloDaIP(ip);
-      if (!m && !ip.deCliente) continue;   // IP de outro destino só vincula, nunca cria modelo
-      let cid = m ? m.clienteId || '' : '';
-      if (ip.cliente && !cid) {
-        cid = porNome.get(norm(ip.cliente)) || '';
-        if (!cid) {
-          cid = novoId(); porNome.set(norm(ip.cliente), cid);
-          const c = { nome: ip.cliente, criadoEm: agora, origem: 'instrucao' };
-          S.clientes.set(cid, { ...c, id: cid });
-          ops.push({ col: COL.clientes, id: cid, dados: c }); res.clientes++;
-        }
-      }
-      const corpo = { clienteId: cid, codProduto: ip.codigo, descricao: ip.descricao || ip.codigo || 'IP ' + ip.n, liga: ip.liga, ip: ip.n };
-      if (m) {
-        const mud = Object.fromEntries(Object.entries(corpo).filter(([k, v]) => v !== '' && v != null && (m[k] === '' || m[k] == null)));
-        const novas = await fotosFaltando(ip.n, new Set((m.fotos || []).filter(f => faseDaFoto(f) === 'entrada').map(f => f.tipo)));   // as da IP são de entrada
-        if (novas.length) mud.fotos = [...(m.fotos || []), ...novas];
-        if (Object.keys(mud).length) {
-          const d = { ...semMeta(S.modelos.get(m.id)), ...mud, atualizadoEm: agora };
-          S.modelos.set(m.id, { ...d, id: m.id });
-          ops.push({ col: COL.modelos, id: m.id, dados: d }); res.completados++;
-        }
-      } else {
-        const id = novoId(), codigo = proximoCodigo(prefixo('modelo'), codigos);
-        codigos.push(codigo);
-        const data = paraData(ip.data) || hoje();
-        const fotos = await fotosFaltando(ip.n, new Set());
-        const d = { ...corpo, codigo, referencia: '', partes: null, material: '', localizacao: '', nfEntrada: '', dataEntrada: data, obs: '',
-          status: 'na_empresa', fotos, ultimaMov: data, criadoEm: agora, origem: 'instrucao' };
-        S.modelos.set(id, { ...d, id });
-        ops.push({ col: COL.modelos, id, dados: d });
-        ops.push({ col: COL.eventos, id: novoId(), dados: { tipo: 'entrada', modeloId: id, clienteId: cid, data, nf: '', partes: null,
-          descricao: `Importado da Instrução de Processo (IP ${ip.n})`, fotos: [], criadoEm: agora } });
-        res.criados++;
-      }
-      if (ops.length) await banco.emLote(ops);   // grava IP por IP: se parar no meio, o que foi feito fica
-    } catch (e) { console.error('IP', ip.n, e); res.falhas++; }
-  }
-  supa.auth.signOut().catch(() => {});
-  aviso(`Instrução de Processo: ${res.criados} modelo(s) novo(s), ${res.completados} vinculado(s) / completado(s)` +
-    (res.clientes ? `, ${res.clientes} cliente(s) novo(s)` : '') + (comFotos ? `, ${res.fotos} foto(s)` : '') +
-    (res.falhas ? `. ${res.falhas} falha(s): veja o console (F12).` : '.'), res.falhas ? 'erro' : undefined);
 }
 
 async function exportarXlsx(btn) {

@@ -2,11 +2,11 @@
 //  modelos_clientes/ficha_modelo/ficha_modelo.js — ficha do modelo de cliente
 //  (dados, fotos e histórico). ?id=<id do modelo>
 // =====================================================================
-import { definirTrilha, esc, fmtData, icone, parametro, janela, aviso } from '../../comum/casca.js?v=2.0.5';
-import { S, ED, url, iniciarTela, mostrar, bt, rotuloCli, tagSit, eventosDoModelo, fato, htmlFotosPorTipo, htmlFotosSaida, linhaDoTempo, registrarAcoes, gravarModelo } from '../base_mcli.js?v=2.0.5';
-import { faseDaFoto, enviarFotos } from '../fotos.js?v=2.0.5';
-import { entrarInstrucao, lerIPs, fotoDaIP, FOTOS_IP } from '../instrucao.js?v=2.0.5';
-import { norm } from '../planilha.js?v=2.0.5';
+import { definirTrilha, esc, fmtData, icone, parametro, janela, aviso } from '../../comum/casca.js?v=2.0.6';
+import { S, ED, url, iniciarTela, mostrar, bt, rotuloCli, tagSit, eventosDoModelo, fato, htmlFotosPorTipo, htmlFotosSaida, linhaDoTempo, registrarAcoes } from '../base_mcli.js?v=2.0.6';
+import { faseDaFoto } from '../fotos.js?v=2.0.6';
+import { sessaoInstrucao, temSessaoGuardada } from '../instrucao.js?v=2.0.6';
+import { puxarFotosDoModelo, janelaLoginInstrucao } from '../sincronizar_ip.js?v=2.0.6';
 
 iniciarTela({ menu: 'mcli-modelos', desenhar: () => paginaModelo(parametro('id')) });
 
@@ -19,6 +19,7 @@ function paginaModelo(id) {
     const dev = m.status === 'separado' && m.devolucaoId ? S.devolucoes.get(m.devolucaoId) : null;
     const evs = eventosDoModelo(id);
     const nFase = fase => (m.fotos || []).filter(f => faseDaFoto(f) === fase).length;
+    setTimeout(() => tentarAuto(S.modelos.get(id)), 0);   // fotos de entrada da Instrução, sozinho
     return `
       <div class="cab"><div class="cresce"><div class="mc-cod">${esc(m.codigo)}${m.codProduto ? ` · produto <b>${esc(m.codProduto)}</b>` : ''}</div>
         <h1 class="titulo">${esc(m.descricao)}</h1><p class="sub">${esc(rotuloCli(m.clienteId))} · ${tagSit(m.status)}</p></div>
@@ -52,70 +53,32 @@ function paginaModelo(id) {
   mostrar('mcli-modelos', ['Modelos'], desenhar);
 }
 
-// ---------- Puxar as fotos de entrada da Instrução de Processo (pedido do usuário) ----------
-// Acha a IP pelo nº guardado no modelo ou, sem ele, pelo código do produto (a de cliente; senão a mais nova)
-// e traz caixa frente / caixa traseira / macho que ainda faltam nas fotos de entrada. Só lê a Instrução.
-registrarAcoes({ 'fotos-ip': t => janelaFotosIP(t.dataset.id) });
+// ---------- Fotos de entrada da Instrução de Processo (pedido do usuário: automático) ----------
+// Ao abrir a ficha, com o login da Instrução guardado neste navegador, as fotos de entrada que faltam
+// são puxadas sozinhas (uma vez por abertura). O botão faz o mesmo e pede o login se ainda não houver.
+registrarAcoes({ 'fotos-ip': t => puxarFotos(t.dataset.id, false) });
 
-function janelaFotosIP(mid) {
-  janela({
-    titulo: 'Fotos da Instrução de Processo',
-    html: `<p class="mut" style="margin-top:0">Use o login da Instrução de Processo. Ele só serve para ler as fotos agora: não fica guardado.
-      Só entram as fotos que ainda faltam na entrada (caixa frente, caixa traseira e macho).</p>
-      <div class="mc-form">
-        <label class="campo l2">E-mail<input class="ent" id="ipEmail" type="email" autocomplete="off"></label>
-        <label class="campo l2">Senha<input class="ent" id="ipSenha" type="password" autocomplete="off"></label>
-      </div>`,
-    botoes: [
-      { texto: 'Cancelar' },
-      { texto: 'Puxar fotos', cls: 'pri', acao: async el => {
-        const email = el.querySelector('#ipEmail').value.trim(), senha = el.querySelector('#ipSenha').value;
-        if (!email || !senha) { aviso('Preencha o e-mail e a senha da Instrução de Processo.', 'erro'); return false; }
-        const botoes = el.querySelectorAll('footer button');
-        botoes.forEach(b => { b.disabled = true; });
-        try {
-          await puxarFotosIP(mid, email, senha);
-        } catch (e) {
-          console.error(e);
-          aviso('Não foi possível ler a Instrução de Processo: ' + (e.message || e), 'erro');
-          botoes.forEach(b => { b.disabled = false; });
-          return false;
-        }
-      } },
-    ],
-  });
+async function puxarFotos(mid, automatico) {
+  const supa = await sessaoInstrucao();
+  if (!supa) { if (!automatico) janelaLoginInstrucao(s => rodar(s, mid, false)); return; }
+  return rodar(supa, mid, automatico);
 }
-
-async function puxarFotosIP(mid, email, senha) {
-  aviso('Lendo a Instrução de Processo…');
-  const supa = await entrarInstrucao(email, senha);
+async function rodar(supa, mid, automatico) {
   try {
-    const m = S.modelos.get(mid);
-    const ips = await lerIPs(supa);
-    let ip = m.ip ? ips.find(x => x.n === Number(m.ip)) : null;
-    if (!ip && m.codProduto) {
-      const mesmas = ips.filter(x => x.codigo && norm(x.codigo) === norm(m.codProduto));   // em ordem de nº
-      ip = mesmas.filter(x => x.deCliente).pop() || mesmas.pop() || null;
-    }
-    if (!ip) throw new Error(`nenhuma IP ${m.ip ? 'nº ' + m.ip : 'com o código do produto ' + m.codProduto}`);
-    const jaTem = new Set((m.fotos || []).filter(f => faseDaFoto(f) === 'entrada').map(f => f.tipo));
-    const novas = [];
-    for (const [slot, tipo] of Object.entries(FOTOS_IP)) {
-      if (jaTem.has(tipo)) continue;
-      aviso(`Puxando foto da IP ${ip.n}…`);
-      const blob = await fotoDaIP(supa, ip.n, slot);
-      if (!blob) continue;
-      const [fid] = await enviarFotos([blob]);
-      novas.push({ id: fid, tipo });
-    }
-    const atual = S.modelos.get(mid) || m;
-    const mud = {};
-    if (novas.length) mud.fotos = [...(atual.fotos || []), ...novas];
-    if (!atual.ip) mud.ip = ip.n;
-    if (Object.keys(mud).length) gravarModelo(mid, mud);
-    aviso(novas.length ? `${novas.length} foto(s) da IP ${ip.n} adicionada(s) na entrada.`
-      : jaTem.size ? `Nada a puxar: a entrada já tem as fotos (ou a IP ${ip.n} não tem as que faltam).` : `A IP ${ip.n} não tem fotos da caixa nem do macho.`);
-  } finally {
-    supa.auth.signOut().catch(() => {});
+    if (!automatico) aviso('Lendo a Instrução de Processo…');
+    const { ip, novas } = await puxarFotosDoModelo(supa, mid);
+    if (novas.length) aviso(`${novas.length} foto(s) da IP ${ip.n} adicionada(s) na entrada.`);
+    else if (!automatico) aviso(`Nada a puxar: a IP ${ip.n} não tem as fotos que faltam aqui.`);
+  } catch (e) {
+    console.warn(e);
+    if (!automatico) aviso('Não foi possível puxar as fotos: ' + (e.message || e), 'erro');
   }
+}
+let jaTentou = false;
+function tentarAuto(m) {
+  if (jaTentou || !ED || !m || !(m.ip || m.codProduto) || !temSessaoGuardada()) return;
+  const tem = new Set((m.fotos || []).filter(f => faseDaFoto(f) === 'entrada').map(f => f.tipo));
+  if (tem.has('frente') && tem.has('traseira')) return;
+  jaTentou = true;
+  puxarFotos(m.id, true);
 }
