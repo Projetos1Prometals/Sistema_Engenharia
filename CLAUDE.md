@@ -26,7 +26,7 @@ em português. Visão geral e passo a passo de instalação: `LEIA-ME.md`.
 
 ## Versão (cache do navegador)
 - **Um número só** para tudo: `VERSAO` em `comum/casca.js` = o `?v=` de **todos** os `import`, `<script>` e `<link>`
-  (hoje 2.0.2). Ao mudar qualquer .js/.css, suba a versão em todos de uma vez
+  (hoje 2.0.3). Ao mudar qualquer .js/.css, suba a versão em todos de uma vez
   (`sed -i -E "s/\?v=[0-9]+\.[0-9]+\.[0-9]+/?v=X.Y.Z/g"` nos .js/.html), para o navegador não misturar arquivos novos com
   antigos do cache (e `casca.js`/`banco.js` não virarem duas cópias, o que quebra o acesso carregado).
 
@@ -145,7 +145,9 @@ fundo branco, bordas pretas finas, cabeçalhos cinza.
   sessão só na memória), lê `kv` (`ip:<n>:data` + `cfg:ips`) e traz as IPs com `peca.destino` = "Retorno para o cliente"
   (ou o antigo "Volta para o dono"): cliente (criado pelo nome), `codProduto`, descrição, liga, `ip` = nº, e as fotos
   `caixa_frente`/`caixa_traseira`/`macho` → frente/traseira/macho. IP já trazida (mesmo `ip`, ou mesmo código do produto)
-  só completa campos vazios e fotos que faltam. Nunca grava na Instrução de Processo.
+  só completa campos vazios e fotos que faltam. **IPs de outro destino** (pedido do usuário, 2026-11-30) só se **vinculam**
+  (`ip`, campos vazios, fotos) ao modelo já cadastrado com o mesmo `codProduto` e sem IP — nunca criam modelo; código em
+  várias IPs: vale a de cliente ou, sem ela, a mais nova (`ipsParaTrazer()`). Nunca grava na Instrução de Processo.
 - Permissão: **uma tela só**, `modelosClientes` (ver/editar), para o módulo inteiro. Regras: `leMcli()` / `editaMcli()`.
   comercial2@ (e o admin) editam: `semearAcessos()` grava o comercial2@ com só `modelosClientes: 'editar'`.
 

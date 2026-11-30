@@ -1,7 +1,9 @@
 // =====================================================================
 //  modelos_clientes/instrucao.js — leitura da Instrução de Processo (Supabase)
 //  Pedido do usuário: as IPs com "Destino do molde" = "Retorno para o cliente"
-//  sobem para os Modelos de clientes. O app da Instrução guarda tudo na tabela
+//  sobem para os Modelos de clientes; as outras só se vinculam (nº da IP, campos
+//  vazios, fotos) ao modelo já cadastrado com o mesmo código do produto.
+//  O app da Instrução guarda tudo na tabela
 //  "kv" (só lê quem faz login): "ip:<n>:data" = JSON da IP (peca.cliente,
 //  peca.codigo, peca.descricao, peca.liga, peca.data, peca.destino),
 //  "cfg:ips" = lista com cli/cod/desc/liga mais recentes,
@@ -58,8 +60,9 @@ async function ler(supa, chave) {
 const json = v => { try { return typeof v === 'string' ? JSON.parse(v) : v || null; } catch { return null; } };
 const txt = v => String(v ?? '').trim();
 
-// IPs de cliente: [{ n, codigo, cliente, descricao, liga, data }]
-export async function ipsDeCliente(supa) {
+// Todas as IPs: [{ n, codigo, cliente, descricao, liga, data, destino, deCliente }]
+// (deCliente = destino "Retorno para o cliente"; as outras só servem para vincular modelo já cadastrado)
+export async function lerIPs(supa) {
   const lista = json(await ler(supa, 'cfg:ips')) || [];
   const meta = new Map(lista.map(x => [Number(x.n), x]));
   const out = [];
@@ -72,7 +75,6 @@ export async function ipsDeCliente(supa) {
     const campo = f => txt(d['peca.' + f] ?? p[f]);
     let destino = campo('destino');
     if (destino === 'Volta para o dono') destino = DESTINO_CLIENTE;
-    if (destino !== DESTINO_CLIENTE) continue;
     const n = Number(m[1]), x = meta.get(n) || {};
     out.push({
       n,
@@ -81,6 +83,7 @@ export async function ipsDeCliente(supa) {
       descricao: txt(x.desc) || campo('descricao'),
       liga: txt(x.liga) || campo('liga'),
       data: campo('data') || txt(x.ini),
+      destino, deCliente: destino === DESTINO_CLIENTE,
     });
   }
   return out.sort((a, b) => a.n - b.n);
