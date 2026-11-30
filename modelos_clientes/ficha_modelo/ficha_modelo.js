@@ -2,8 +2,9 @@
 //  modelos_clientes/ficha_modelo/ficha_modelo.js — ficha do modelo de cliente
 //  (dados, fotos e histórico). ?id=<id do modelo>
 // =====================================================================
-import { definirTrilha, esc, fmtData, icone, parametro } from '../../comum/casca.js?v=2.0.3';
-import { S, ED, url, iniciarTela, mostrar, bt, rotuloCli, tagSit, eventosDoModelo, fato, htmlFotosPorTipo, linhaDoTempo } from '../base_mcli.js?v=2.0.3';
+import { definirTrilha, esc, fmtData, icone, parametro } from '../../comum/casca.js?v=2.0.4';
+import { S, ED, url, iniciarTela, mostrar, bt, rotuloCli, tagSit, eventosDoModelo, fato, htmlFotosPorTipo, linhaDoTempo } from '../base_mcli.js?v=2.0.4';
+import { faseDaFoto } from '../fotos.js?v=2.0.4';
 
 iniciarTela({ menu: 'mcli-modelos', desenhar: () => paginaModelo(parametro('id')) });
 
@@ -15,6 +16,7 @@ function paginaModelo(id) {
     const podeDevolver = m.status === 'na_empresa' || m.status === 'em_conserto';
     const dev = m.status === 'separado' && m.devolucaoId ? S.devolucoes.get(m.devolucaoId) : null;
     const evs = eventosDoModelo(id);
+    const nFase = fase => (m.fotos || []).filter(f => faseDaFoto(f) === fase).length;
     return `
       <div class="cab"><div class="cresce"><div class="mc-cod">${esc(m.codigo)}${m.codProduto ? ` · produto <b>${esc(m.codProduto)}</b>` : ''}</div>
         <h1 class="titulo">${esc(m.descricao)}</h1><p class="sub">${esc(rotuloCli(m.clienteId))} · ${tagSit(m.status)}</p></div>
@@ -38,7 +40,10 @@ function paginaModelo(id) {
         ${fato('Última movimentação', fmtData(m.ultimaMov))}
         ${m.obs ? `<div style="grid-column:1/-1"><dt>Observações</dt><dd style="white-space:pre-wrap">${esc(m.obs)}</dd></div>` : ''}
       </dl></div></div>
-      <div class="cartao"><h2>${icone('camera')} Fotos (${(m.fotos || []).length})</h2><div class="corpo">${htmlFotosPorTipo(m, ED)}</div></div>
+      <div class="cartao"><h2>${icone('camera')} Fotos de entrada (${nFase('entrada')})</h2><div class="corpo">
+        <p class="mut peq" style="margin-top:0">Como o modelo chegou: fotos da Instrução de Processo (ou tiradas na chegada).</p>${htmlFotosPorTipo(m, ED, 'entrada')}</div></div>
+      <div class="cartao"><h2>${icone('camera')} Fotos de saída (${nFase('saida')})</h2><div class="corpo">
+        <p class="mut peq" style="margin-top:0">Fotos que o comercial tira quando o modelo vai ser devolvido.</p>${htmlFotosPorTipo(m, ED, 'saida')}</div></div>
       <div class="cartao"><h2>Histórico</h2><div class="corpo">${evs.length ? linhaDoTempo(evs, false) : '<p class="vazio">Sem registros ainda.</p>'}</div></div>`;
   };
   mostrar('mcli-modelos', ['Modelos'], desenhar);

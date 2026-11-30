@@ -3,19 +3,19 @@
 //  Clientes e modelos por planilha (Excel/CSV/colado), IPs de cliente da
 //  Instrução de Processo e a saída em planilha (.xlsx) ou cópia (.json).
 // =====================================================================
-import * as banco from '../../comum/banco.js?v=2.0.3';
-import { aviso, janela, esc, fmtData, icone, hoje, baixarArquivo } from '../../comum/casca.js?v=2.0.3';
-import { fmtDataHora } from '../folha_devolucao.js?v=2.0.3';
-import { enviarFotos } from '../fotos.js?v=2.0.3';
-import { entrarInstrucao, lerIPs, fotoDaIP, FOTOS_IP } from '../instrucao.js?v=2.0.3';
+import * as banco from '../../comum/banco.js?v=2.0.4';
+import { aviso, janela, esc, fmtData, icone, hoje, baixarArquivo } from '../../comum/casca.js?v=2.0.4';
+import { fmtDataHora } from '../folha_devolucao.js?v=2.0.4';
+import { enviarFotos, faseDaFoto } from '../fotos.js?v=2.0.4';
+import { entrarInstrucao, lerIPs, fotoDaIP, FOTOS_IP } from '../instrucao.js?v=2.0.4';
 import {
   CAMPOS_IMPORTACAO, autoMapear, paraData, textoCelula, arrumarCep, arrumarCnpj, separarTitulos,
   lerArquivoPlanilha, lerTextoColado, montarXlsx, norm, digitos,
-} from '../planilha.js?v=2.0.3';
+} from '../planilha.js?v=2.0.4';
 import {
   S, C, ED, COL, STATUS, DEV_STATUS, EV, iniciarTela, mostrar, registrarAcoes, redesenhar,
   cli, prefixo, autorDe, novoId, agoraISO, proximoCodigo, semMeta, eventosOrdenados,
-} from '../base_mcli.js?v=2.0.3';
+} from '../base_mcli.js?v=2.0.4';
 
 const imp = { tipo: 'modelos', titulos: [], linhas: [], mapa: {}, nome: '', rodando: false, progresso: 0, resultado: null };
 registrarAcoes({
@@ -249,7 +249,7 @@ async function importarIPs(supa, ips, comFotos) {
       const corpo = { clienteId: cid, codProduto: ip.codigo, descricao: ip.descricao || ip.codigo || 'IP ' + ip.n, liga: ip.liga, ip: ip.n };
       if (m) {
         const mud = Object.fromEntries(Object.entries(corpo).filter(([k, v]) => v !== '' && v != null && (m[k] === '' || m[k] == null)));
-        const novas = await fotosFaltando(ip.n, new Set((m.fotos || []).map(f => f.tipo)));
+        const novas = await fotosFaltando(ip.n, new Set((m.fotos || []).filter(f => faseDaFoto(f) === 'entrada').map(f => f.tipo)));   // as da IP são de entrada
         if (novas.length) mud.fotos = [...(m.fotos || []), ...novas];
         if (Object.keys(mud).length) {
           const d = { ...semMeta(S.modelos.get(m.id)), ...mud, atualizadoEm: agora };

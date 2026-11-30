@@ -2,10 +2,10 @@
 //  modelos_clientes/produto/produto.js — consulta pelo código do produto
 //  ?codigo=<código do produto> (o mesmo do NW e da Instrução de Processo)
 // =====================================================================
-import { definirTrilha, esc, icone, parametro } from '../../comum/casca.js?v=2.0.3';
-import { norm } from '../planilha.js?v=2.0.3';
-import { TIPOS_FOTO } from '../fotos.js?v=2.0.3';
-import { S, C, url, iniciarTela, mostrar, rotuloCli, tagSit, fato } from '../base_mcli.js?v=2.0.3';
+import { definirTrilha, esc, icone, parametro } from '../../comum/casca.js?v=2.0.4';
+import { norm } from '../planilha.js?v=2.0.4';
+import { TIPOS_FOTO, faseDaFoto } from '../fotos.js?v=2.0.4';
+import { S, C, url, iniciarTela, mostrar, rotuloCli, tagSit, fato } from '../base_mcli.js?v=2.0.4';
 
 iniciarTela({ menu: 'mcli-modelos', desenhar: () => paginaProduto(parametro('codigo')) });
 
@@ -17,7 +17,8 @@ function paginaProduto(codigo) {
   mostrar('mcli-modelos', ['Consulta por código do produto'], () => {
     const ms = codigo ? [...S.modelos.values()].filter(m => m.codProduto && norm(m.codProduto) === norm(codigo)) : [];
     if (codigo) definirTrilha(['Modelos de clientes', 'Produto', codigo]);
-    const fotosDe = (m, tipo) => (m.fotos || []).filter(f => (f.tipo || 'outra') === tipo);
+    // fotos de entrada (as da Instrução de Processo); sem nenhuma, as de saída
+    const fotosDe = (m, tipo) => { const fs = (m.fotos || []).filter(f => (f.tipo || 'outra') === tipo); const e = fs.filter(f => faseDaFoto(f) === 'entrada'); return e.length ? e : fs; };
     return `
       <div class="cab"><div class="cresce"><h1 class="titulo">${codigo ? 'Produto ' + esc(codigo) : 'Consulta por código do produto'}</h1>
         <p class="sub">Dados da peça e fotos do modelo do cliente, pelo código do produto (o mesmo do NW e da Instrução de Processo).</p></div></div>
