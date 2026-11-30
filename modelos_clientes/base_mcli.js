@@ -8,11 +8,11 @@
 //  Aqui ficam os dados, o acesso, as janelas e as ações comuns às telas.
 //  Permissão: tela "modelosClientes" em Usuários e acessos.
 // =====================================================================
-import * as banco from '../comum/banco.js?v=2.0.4';
-import { montar, definirTrilha, marcarMenu, aviso, janela, esc, fmtData, icone, hoje, podeEditar, podeVer, semAcesso, modoLeitura, endereco, filtroDaTela, ir } from '../comum/casca.js?v=2.0.4';
-import { empresa, fmtDataHora } from './folha_devolucao.js?v=2.0.4';
-import { TIPOS_FOTO, FASES_FOTO, faseDaFoto, enviarFotos, preencherFotos, urlFoto, apagarFoto } from './fotos.js?v=2.0.4';
-import { norm } from './planilha.js?v=2.0.4';
+import * as banco from '../comum/banco.js?v=2.0.5';
+import { montar, definirTrilha, marcarMenu, aviso, janela, esc, fmtData, icone, hoje, podeEditar, podeVer, semAcesso, modoLeitura, endereco, filtroDaTela, ir } from '../comum/casca.js?v=2.0.5';
+import { empresa, fmtDataHora } from './folha_devolucao.js?v=2.0.5';
+import { TIPOS_FOTO, FASES_FOTO, faseDaFoto, enviarFotos, preencherFotos, urlFoto, apagarFoto } from './fotos.js?v=2.0.5';
+import { norm } from './planilha.js?v=2.0.5';
 
 export const COL = {
   clientes: 'eng_clientes', modelos: 'eng_mcli_modelos', eventos: 'eng_mcli_eventos', devolucoes: 'eng_mcli_devolucoes',
@@ -214,6 +214,13 @@ export const eventosOrdenados = l => [...l].sort((a, b) => (b.data || '').locale
 export const eventosDoModelo = id => eventosOrdenados([...S.eventos.values()].filter(e => e.modeloId === id));
 export const fato = (l, v) => `<div><dt>${l}</dt><dd>${v || '<span class="mut">—</span>'}</dd></div>`;
 
+// Fotos de saída (pedido do usuário): sem frente/traseira/macho, uma galeria só e "Adicionar" para tirar mais
+export function htmlFotosSaida(m, editar) {
+  const fs = (m.fotos || []).filter(f => faseDaFoto(f) === 'saida');
+  return `<div class="galeria">${fs.map(f => `<button class="ph" data-acao="foto" data-id="${esc(f.id)}" data-modelo="${esc(m.id)}"><img data-foto="${esc(f.id)}" alt="Saída"></button>`).join('')}
+    ${editar ? `<label class="add-foto so-ed">${icone('camera')} Adicionar<input type="file" accept="image/*" multiple data-enviar-tipo="outra" data-enviar-fase="saida" data-modelo="${esc(m.id)}"></label>` : ''}
+    ${!fs.length && !editar ? '<span class="mut peq">Sem foto.</span>' : ''}</div>`;
+}
 export function htmlFotosPorTipo(m, editar, fase = 'entrada') {
   const fotos = (m.fotos || []).filter(f => faseDaFoto(f) === fase);
   return `<div class="mc-fotos">${Object.entries(TIPOS_FOTO).map(([tipo, nome]) => {
@@ -344,10 +351,10 @@ export function janelaFoto(fid, mid) {
   const m = mid && S.modelos.get(mid);
   const f = m && (m.fotos || []).find(x => x.id === fid);
   janela({
-    titulo: f ? `Foto de ${FASES_FOTO[faseDaFoto(f)].toLowerCase()} · ${TIPOS_FOTO[f.tipo || 'outra'] || ''}` : 'Foto', larga: true, soLeitura: !ED,
+    titulo: !f ? 'Foto' : faseDaFoto(f) === 'saida' ? 'Foto de saída' : `Foto de entrada · ${TIPOS_FOTO[f.tipo || 'outra'] || ''}`, larga: true, soLeitura: !ED,
     html: `<img class="mc-grande" data-foto="${esc(fid)}" alt="Foto">
       ${f && ED ? `<div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:12px">
-        <label class="campo" style="max-width:240px">Tipo da foto<select class="ent" id="fTipo">${Object.entries(TIPOS_FOTO).map(([t, n]) => `<option value="${t}" ${(f.tipo || 'outra') === t ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+        <label class="campo" style="max-width:240px${faseDaFoto(f) === 'saida' ? ';display:none' : ''}">Tipo da foto<select class="ent" id="fTipo">${Object.entries(TIPOS_FOTO).map(([t, n]) => `<option value="${t}" ${(f.tipo || 'outra') === t ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
         <label class="campo" style="max-width:240px">Entrada ou saída<select class="ent" id="fFase">${Object.entries(FASES_FOTO).map(([t, n]) => `<option value="${t}" ${faseDaFoto(f) === t ? 'selected' : ''}>${n}</option>`).join('')}</select></label></div>` : ''}`,
     aoAbrir: el => {
       preencherFotos(el);
@@ -356,9 +363,11 @@ export function janelaFoto(fid, mid) {
           if (x.id !== fid) return x;
           const y = { ...x, [campo]: valor };
           if (campo === 'fase' && valor !== 'saida') delete y.fase;
+          if (campo === 'fase' && valor === 'saida') y.tipo = 'outra';   // saída não tem frente/traseira/macho
           return y;
         }) });
         aviso(msg);
+        if (campo === 'fase') { const t = el.querySelector('#fTipo'); if (t) { t.value = valor === 'saida' ? 'outra' : t.value; t.closest('label').style.display = valor === 'saida' ? 'none' : ''; } }
       };
       const s = el.querySelector('#fTipo');
       if (s) s.onchange = () => mudar('tipo', s.value, 'Tipo da foto alterado.');
@@ -507,7 +516,7 @@ export function janelaDevolucao(pre) {
       const temSaida = fs.some(f => faseDaFoto(f) === 'saida');
       fs.forEach(f => fotos.push({ f, item: i + 1, m, marcar: !temSaida || faseDaFoto(f) === 'saida' }));
     });
-    return `<div class="campo-t">Registro fotográfico no documento</div>${fotos.length ? `<div class="mc-escolha-fotos">${fotos.map(x => `<label><input type="checkbox" name="foto" value="${esc(x.f.id)}|${x.item}" ${x.marcar ? 'checked' : ''}><img data-foto="${esc(x.f.id)}" alt=""><span>Item ${x.item} · ${esc(x.m.codigo)} · ${FASES_FOTO[faseDaFoto(x.f)]} · ${TIPOS_FOTO[x.f.tipo || 'outra']}</span></label>`).join('')}</div>` : '<p class="mut">Os modelos escolhidos não têm fotos no cadastro.</p>'}
+    return `<div class="campo-t">Registro fotográfico no documento</div>${fotos.length ? `<div class="mc-escolha-fotos">${fotos.map(x => `<label><input type="checkbox" name="foto" value="${esc(x.f.id)}|${x.item}" ${x.marcar ? 'checked' : ''}><img data-foto="${esc(x.f.id)}" alt=""><span>Item ${x.item} · ${esc(x.m.codigo)} · ${faseDaFoto(x.f) === 'saida' ? 'Saída' : 'Entrada · ' + TIPOS_FOTO[x.f.tipo || 'outra']}</span></label>`).join('')}</div>` : '<p class="mut">Os modelos escolhidos não têm fotos no cadastro.</p>'}
       <label class="campo" style="margin-top:10px">Anexar outras fotos agora (ex.: modelo embalado para a retirada)<input class="ent" type="file" id="dExtra" accept="image/*" multiple></label>`;
   };
   const marcados = el => [...el.querySelectorAll('input[name=modelo]:checked')].map(i => i.value);

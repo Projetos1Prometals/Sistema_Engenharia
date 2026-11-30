@@ -5,7 +5,7 @@
 //  no modo local, IndexedDB). Id do arquivo sempre começa com "mcli_"
 //  (o firestore.rules libera esses arquivos para quem edita este módulo).
 // =====================================================================
-import * as banco from '../comum/banco.js?v=2.0.4';
+import * as banco from '../comum/banco.js?v=2.0.5';
 
 export const TIPOS_FOTO = { frente: 'Frente', traseira: 'Traseira', macho: 'Macho', outra: 'Outras' };
 // Fase da foto (pedido do usuário): entrada = fotos da Instrução de Processo / da chegada (foto sem

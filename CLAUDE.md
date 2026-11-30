@@ -26,7 +26,7 @@ em português. Visão geral e passo a passo de instalação: `LEIA-ME.md`.
 
 ## Versão (cache do navegador)
 - **Um número só** para tudo: `VERSAO` em `comum/casca.js` = o `?v=` de **todos** os `import`, `<script>` e `<link>`
-  (hoje 2.0.4). Ao mudar qualquer .js/.css, suba a versão em todos de uma vez
+  (hoje 2.0.5). Ao mudar qualquer .js/.css, suba a versão em todos de uma vez
   (`sed -i -E "s/\?v=[0-9]+\.[0-9]+\.[0-9]+/?v=X.Y.Z/g"` nos .js/.html), para o navegador não misturar arquivos novos com
   antigos do cache (e `casca.js`/`banco.js` não virarem duas cópias, o que quebra o acesso carregado).
 
@@ -135,7 +135,8 @@ fundo branco, bordas pretas finas, cabeçalhos cinza.
   O CSS de impressão esconde tudo de `#conteudo` menos `.folha-wrap`. Campos da retirada em branco saem como linha.
 - **Fotos** do modelo: `fotos: [{id, tipo, fase}]`, tipo `frente` / `traseira` / `macho` (opcional) / `outra`; `fase: 'saida'` = foto que o
   comercial tira na devolução (sem `fase` = **entrada**: da Instrução de Processo / da chegada). A ficha mostra os dois quadros
-  (Entrada / Saída; a fase muda na janela da foto); no documento de devolução já vêm marcadas só as de saída, se o modelo tiver;
+  (Entrada por tipo, com o botão "Puxar da Instrução de Processo" = `puxarFotosIP()` em `ficha_modelo.js`: IP pelo `ip` ou pelo
+  código do produto, só as que faltam; Saída = uma galeria só, `tipo: 'outra'`, "Adicionar" para mais fotos; a fase muda na janela da foto); no documento de devolução já vêm marcadas só as de saída, se o modelo tiver;
   a página do produto mostra as de entrada (sem elas, as de saída). Pedido do usuário, 2026-11-30. Reduzidas no
   navegador (~1280 px, ~150 KB JPEG, `reduzir()`) e gravadas com `banco.salvarArquivo('mcli_…')` (no Firebase em pedaços
   em `eng_arquivos`; local: IndexedDB). Eventos e devolução guardam só os ids. Ao remover, o arquivo só é apagado se
