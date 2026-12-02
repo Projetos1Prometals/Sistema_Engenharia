@@ -2,8 +2,9 @@
 //  modelos_clientes/sincronizar_ip.js — Instrução de Processo → Modelos de clientes
 //  Pedido do usuário: puxar tudo sozinho. Com o login da Instrução guardado
 //  neste navegador (instrucao.js), toda tela do módulo, ao abrir (quem edita),
-//  roda sincronizarAuto(): IPs "Retorno para o cliente" viram modelo; as de
-//  outro destino só se vinculam ao modelo com o mesmo código do produto.
+//  roda sincronizarAuto(): TODAS as IPs da categoria Terceiros viram modelo
+//  (pedido do usuário, 2026-12-02); as da categoria Interno só se vinculam ao
+//  modelo já cadastrado com o mesmo código do produto.
 //  Da IP vêm SÓ (pedido do usuário, 2026-12-01):
 //   - Dados da Peça → dados do modelo (cliente, código do produto, descrição,
 //     liga, data = chegada; só completam campo vazio) e o resumo da IP em
@@ -18,12 +19,12 @@
 //  Modelo criado de IP tem id "ip-<n>" (e a chegada "ip-<n>-entrada"): se
 //  dois navegadores sincronizarem juntos, gravam o mesmo documento, sem duplicar.
 // =====================================================================
-import * as banco from '../comum/banco.js?v=2.0.8';
-import { aviso, hoje, janela } from '../comum/casca.js?v=2.0.8';
-import { S, ED, COL, prefixo, novoId, agoraISO, proximoCodigo, semMeta, redesenhar } from './base_mcli.js?v=2.0.8';
-import { guardarOriginal, faseDaFoto } from './fotos.js?v=2.0.8';
-import { sessaoInstrucao, entrarInstrucao, lerIPs, fotoDaIP, chavesDeFotos, FOTOS_IP, NOME_FOTO_IP } from './instrucao.js?v=2.0.8';
-import { norm, paraData } from './planilha.js?v=2.0.8';
+import * as banco from '../comum/banco.js?v=2.0.9';
+import { aviso, hoje, janela } from '../comum/casca.js?v=2.0.9';
+import { S, ED, COL, prefixo, novoId, agoraISO, proximoCodigo, semMeta, redesenhar } from './base_mcli.js?v=2.0.9';
+import { guardarOriginal, faseDaFoto } from './fotos.js?v=2.0.9';
+import { sessaoInstrucao, entrarInstrucao, lerIPs, fotoDaIP, chavesDeFotos, FOTOS_IP, NOME_FOTO_IP } from './instrucao.js?v=2.0.9';
+import { norm, paraData } from './planilha.js?v=2.0.9';
 
 const INTERVALO = 10 * 60 * 1000;          // 10 min entre sincronizações automáticas
 const CHAVE_ULTIMA = 'pmt_ip_sinc';
@@ -36,8 +37,8 @@ export function modeloDaIP(ip) {
   return todos.find(m => Number(m.ip) === ip.n)
     || (ip.codigo && todos.find(m => !m.ip && m.codProduto && norm(m.codProduto) === norm(ip.codigo))) || null;
 }
-// Das IPs lidas: todas as de cliente + as de outro destino que tenham modelo já cadastrado aqui com o
-// mesmo código do produto (essas só vinculam). Código em várias IPs: vale a de cliente ou, sem ela, a mais nova.
+// Das IPs lidas: todas as de Terceiros + as de Interno que tenham modelo já cadastrado aqui com o
+// mesmo código do produto (essas só vinculam). Código em várias IPs: vale a de Terceiros ou, sem ela, a mais nova.
 export function ipsParaTrazer(todas) {
   const cli = todas.filter(ip => ip.deCliente);
   const codCli = new Set(cli.map(ip => norm(ip.codigo)).filter(Boolean));
@@ -187,7 +188,7 @@ export async function importarIPs(supa, ips, { comFotos = true, existe = null, p
   for (const ip of ips) {
     try {
       const m = modeloDaIP(ip);
-      if (!m && !ip.deCliente) continue;   // IP de outro destino só vincula, nunca cria modelo
+      if (!m && !ip.deCliente) continue;   // IP Interno só vincula, nunca cria modelo
       const ops = await aplicarIP(supa, ip, m, ctx);
       if (ops.length) await banco.emLote(ops);
     } catch (e) { console.error('IP', ip.n, e); ctx.res.falhas++; }
@@ -252,7 +253,7 @@ export async function janelaLoginInstrucao(depois) {
   janela({
     titulo: 'Conectar à Instrução de Processo',
     html: `<p class="mut" style="margin-top:0">Use o login da Instrução de Processo. Ele fica guardado <b>neste navegador</b> (a senha não é guardada) e, daí em diante,
-      as IPs de cliente e as fotos de entrada são puxadas sozinhas ao abrir Modelos de clientes. Para tirar, use “Desconectar”.</p>
+      as IPs de Terceiros e as fotos de entrada são puxadas sozinhas ao abrir Modelos de clientes. Para tirar, use “Desconectar”.</p>
       <div class="mc-form">
         <label class="campo l2">E-mail<input class="ent" id="ipEmail" type="email" autocomplete="off"></label>
         <label class="campo l2">Senha<input class="ent" id="ipSenha" type="password" autocomplete="off"></label>

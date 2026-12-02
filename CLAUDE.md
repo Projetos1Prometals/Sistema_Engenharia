@@ -26,7 +26,7 @@ em português. Visão geral e passo a passo de instalação: `LEIA-ME.md`.
 
 ## Versão (cache do navegador)
 - **Um número só** para tudo: `VERSAO` em `comum/casca.js` = o `?v=` de **todos** os `import`, `<script>` e `<link>`
-  (hoje 2.0.8). Ao mudar qualquer .js/.css, suba a versão em todos de uma vez
+  (hoje 2.0.9). Ao mudar qualquer .js/.css, suba a versão em todos de uma vez
   (`sed -i -E "s/\?v=[0-9]+\.[0-9]+\.[0-9]+/?v=X.Y.Z/g"` nos .js/.html), para o navegador não misturar arquivos novos com
   antigos do cache (e `casca.js`/`banco.js` não virarem duas cópias, o que quebra o acesso carregado).
 
@@ -151,11 +151,13 @@ fundo branco, bordas pretas finas, cabeçalhos cinza.
   `…/modelos_clientes/produto/index.html?codigo=<código>` (o endereço antigo `…/modelos-clientes/index.html#/produto/<código>` ainda funciona pelo `404.html`; quem abre precisa de login e de "Modelos de clientes" ao menos "Só ver").
 - **O que vem da IP** (pedido do usuário, 2026-12-01; só isto): **Dados da Peça** → dados do modelo (só campo vazio) + resumo em  `modelo.instrucao` (nº, data, cliente, código, descrição, liga, aprovação, destino, `temMacho`, revisão atual, `fotos` = slots que a IP tem;  a ficha mostra o quadro "Instrução de Processo" e o que falta, `faltasNaIP()`); **Frente · Traseira · Macho** → fotos de entrada com os bytes  originais (`guardarOriginal()`, sem recomprimir) e `{ origem: 'instrucao', ip, slot }` (selo "IP n"); **Revisão** (`hdr.rev`, `revs[]`, `revFotos[]`)  → eventos `tipo: 'revisao'` no histórico, id `ip-<n>-rev-<k>` (atualiza, não duplica, não apaga; sem Editar/Excluir). Tudo passa por `aplicarIP()`  em `sincronizar_ip.js` (automático, importação manual e botão da ficha). Modelo com código do produto sem IP: avisado (`modelosSemIP()`).
 - **Da Instrução de Processo** (`instrucao.js` = leitura do Supabase; `sincronizar_ip.js` = gravação aqui): lê `kv`
-  (`ip:<n>:data` + `cfg:ips`; fotos `p:<n>:<slot>` = "@storage" → arquivo `<n>/<slot>.jpg` no bucket `fotos` do Storage do Supabase, ou dataURL nas antigas) e traz as IPs com `peca.destino` = "Retorno para o cliente"
-  (ou o antigo "Volta para o dono"): cliente (criado pelo nome), `codProduto`, descrição, liga, `ip` = nº, e as fotos
+  (`ip:<n>:data` + `cfg:ips`; fotos `p:<n>:<slot>` = "@storage" → arquivo `<n>/<slot>.jpg` no bucket `fotos` do Storage do Supabase, ou dataURL nas antigas). A lista de IPs é a mesma da Instrução: IPs "de fábrica" (`SEED_IPS`, 1ª linha do `script.js` publicado
+  da Instrução, lido por fetch) menos `cfg:delSeeds`, + `cfg:ips`, + as que têm `ip:<n>:data`. Traz **todas as IPs da categoria
+  Terceiros** (pedido do usuário, 2026-12-02; categoria = `cat` em `cfg:ips`, `"interno"` ou, sem `cat`, terceiros — o destino do molde
+  não decide mais): cliente (criado pelo nome), `codProduto`, descrição, liga, `ip` = nº, e as fotos
   `caixa_frente`/`caixa_traseira`/`macho` → frente/traseira/macho de **entrada**. IP já trazida (mesmo `ip`, ou mesmo código
-  do produto) só completa campos vazios e fotos que faltam. **IPs de outro destino** só se **vinculam** ao modelo já cadastrado
-  com o mesmo `codProduto` e sem IP — nunca criam modelo; código em várias IPs: vale a de cliente ou, sem ela, a mais nova
+  do produto) só completa campos vazios e fotos que faltam. **IPs da categoria Interno** só se **vinculam** ao modelo já cadastrado
+  com o mesmo `codProduto` e sem IP — nunca criam modelo; código em várias IPs: vale a de Terceiros ou, sem ela, a mais nova
   (`ipsParaTrazer()`). Modelo criado de IP tem id `ip-<n>` (chegada `ip-<n>-entrada`), para dois navegadores não duplicarem.
   **Automático** (pedido do usuário, 2026-11-30): a Instrução não deixa ler sem login (RLS), então o login é feito **uma vez por
   navegador** (Importar / Exportar → "Conectar…", ou o botão da ficha) e a sessão do Supabase fica no localStorage

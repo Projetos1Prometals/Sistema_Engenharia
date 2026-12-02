@@ -1,12 +1,14 @@
 // =====================================================================
 //  modelos_clientes/instrucao.js — leitura da Instrução de Processo (Supabase)
-//  Pedido do usuário: as IPs com "Destino do molde" = "Retorno para o cliente"
-//  sobem para os Modelos de clientes; as outras só se vinculam (nº da IP, campos
-//  vazios, fotos) ao modelo já cadastrado com o mesmo código do produto.
-//  O app da Instrução guarda tudo na tabela
+//  Pedido do usuário (2026-12-02): as IPs da categoria TERCEIROS (aba "Terceiros"
+//  da Instrução) sobem para os Modelos de clientes; as de categoria INTERNO só se
+//  vinculam (nº da IP, campos vazios, fotos) ao modelo já cadastrado com o mesmo
+//  código do produto. O app da Instrução guarda tudo na tabela
 //  "kv" (só lê quem faz login): "ip:<n>:data" = JSON da IP (peca.cliente,
 //  peca.codigo, peca.descricao, peca.liga, peca.data, peca.destino),
-//  "cfg:ips" = lista com cli/cod/desc/liga mais recentes,
+//  "cfg:ips" = lista com n/cli/cod/desc/liga/cat ("interno" ou, sem cat, terceiros),
+//  "cfg:delSeeds" = nº das IPs "de fábrica" excluídas. As IPs "de fábrica"
+//  (SEED_IPS) ficam na 1ª linha do script.js publicado da Instrução (lido daqui).
 //  "p:<n>:<foto>" = foto (caixa_frente, caixa_traseira, macho): "@storage" (arquivo
 //  "<n>/<foto>.jpg" no bucket "fotos" do Storage) ou, foto antiga, dataURL.
 //  Só lê: nada é gravado na Instrução de Processo.
@@ -16,6 +18,8 @@ const SUPA_KEY = 'sb_publishable_7rMCjL5sultiZ7lFqZm_Gw_Qc9k7SAJ';   // chave p�
 const SUPA_JS = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js';
 
 export const DESTINO_CLIENTE = 'Retorno para o cliente';
+// IPs "de fábrica" do app da Instrução: 1ª linha do script.js publicado ("const SEED_IPS = [...];")
+const SCRIPT_INSTRUCAO = 'https://projetos1prometals.github.io/instrucao-processo-prometals/script.js';
 // foto da Instrução → tipo da foto aqui
 export const FOTOS_IP = { caixa_frente: 'frente', caixa_traseira: 'traseira', macho: 'macho' };
 // nome da foto na tela da Instrução (identificação original)
@@ -125,32 +129,53 @@ export function revisoesDaIP(d) {
   return out;
 }
 
-// Todas as IPs: [{ n, codigo, cliente, descricao, liga, data, aprovacao, destino, deCliente, temMacho,
-// revisao, revisoes }] (deCliente = destino "Retorno para o cliente"; as outras só servem para vincular
-// modelo já cadastrado). Da IP só se leem Dados da Peça, Frente · Traseira · Macho e Revisão.
+// IPs "de fábrica" (SEED_IPS) do script.js publicado da Instrução; [] se não der para ler (aí só
+// ficam de fora as de fábrica que nunca foram abertas, pois as abertas têm "ip:<n>:data").
+let seeds = null;
+async function lerSeeds() {
+  if (seeds) return seeds;
+  try {
+    const t = await (await fetch(SCRIPT_INSTRUCAO, { cache: 'no-cache' })).text();
+    const m = /^\s*const\s+SEED_IPS\s*=\s*(\[.*\]);?\s*$/m.exec(t);
+    seeds = m ? JSON.parse(m[1]) : [];
+    if (!m) console.warn('Instrução de Processo: SEED_IPS não encontrado no script.js');
+  } catch (e) { console.warn('Instrução de Processo: não foi possível ler as IPs de fábrica', e); return []; }
+  return seeds;
+}
+
+// Todas as IPs, como na lista da Instrução (de fábrica não excluídas + cfg:ips + as que têm dados):
+// [{ n, categoria, codigo, cliente, descricao, liga, data, aprovacao, destino, deCliente, temMacho,
+// revisao, revisoes }]. deCliente = categoria Terceiros (sobe para Modelos de clientes); Interno só
+// serve para vincular modelo já cadastrado. Da IP só se leem Dados da Peça, Frente · Traseira · Macho e Revisão.
 export async function lerIPs(supa) {
-  const lista = json(await ler(supa, 'cfg:ips')) || [];
-  const meta = new Map(lista.map(x => [Number(x.n), x]));
-  const out = [];
-  for (const { key, value } of await listar(supa, 'ip:')) {
+  const [lista, del, sem, linhas] = await Promise.all([
+    ler(supa, 'cfg:ips').then(json), ler(supa, 'cfg:delSeeds').then(json), lerSeeds(), listar(supa, 'ip:')]);
+  const excluidas = new Set((Array.isArray(del) ? del : []).map(Number));
+  const meta = new Map();
+  sem.filter(x => !excluidas.has(Number(x.n))).forEach(x => meta.set(Number(x.n), x));
+  (Array.isArray(lista) ? lista : []).forEach(x => meta.set(Number(x.n), x));   // cfg:ips vale mais que a de fábrica
+  const dados = new Map();
+  for (const { key, value } of linhas) {
     const m = /^ip:(\d+):data$/.exec(key);
-    if (!m) continue;
-    const d = json(value);
-    if (!d) continue;
-    const p = d.peca || {};
+    if (m && !excluidas.has(Number(m[1]))) dados.set(Number(m[1]), json(value) || {});
+  }
+  const out = [];
+  for (const n of new Set([...meta.keys(), ...dados.keys()])) {
+    if (!(n > 0)) continue;
+    const x = meta.get(n) || {}, d = dados.get(n) || {}, p = d.peca || {};
     const campo = f => txt(d['peca.' + f] ?? p[f]);
     let destino = campo('destino');
     if (destino === 'Volta para o dono') destino = DESTINO_CLIENTE;
-    const n = Number(m[1]), x = meta.get(n) || {};
+    const categoria = txt(x.cat) === 'interno' ? 'interno' : 'terceiros';   // como catOf() da Instrução
     out.push({
-      n,
+      n, categoria,
       codigo: txt(x.cod) || campo('codigo'),
       cliente: txt(x.cli) || campo('cliente'),
       descricao: txt(x.desc) || campo('descricao'),
       liga: txt(x.liga) || campo('liga'),
       data: campo('data') || txt(x.ini),
       aprovacao: campo('aprovacao'),
-      destino, deCliente: destino === DESTINO_CLIENTE,
+      destino, deCliente: categoria === 'terceiros',
       temMacho: txt(d['macho.on']) === 'Sim',   // "Tem macho?" da IP (sem resposta = não)
       revisao: parseInt(d['hdr.rev'], 10) || 0,
       revisoes: revisoesDaIP(d),
