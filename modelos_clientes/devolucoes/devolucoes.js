@@ -1,10 +1,10 @@
 // =====================================================================
 //  modelos_clientes/devolucoes/devolucoes.js — lista das devoluções
 // =====================================================================
-import { esc, fmtData, icone } from '../../comum/casca.js?v=2.0.7';
-import { norm } from '../planilha.js?v=2.0.7';
-import { fmtDataHora } from '../folha_devolucao.js?v=2.0.7';
-import { S, filtros, url, iniciarTela, mostrar, bt, nomeCli, tagSit, DEV_STATUS } from '../base_mcli.js?v=2.0.7';
+import { esc, fmtData, icone } from '../../comum/casca.js?v=2.0.8';
+import { norm } from '../planilha.js?v=2.0.8';
+import { fmtDataHora } from '../folha_devolucao.js?v=2.0.8';
+import { S, filtros, url, iniciarTela, mostrar, bt, nomeCli, tagSit, DEV_STATUS } from '../base_mcli.js?v=2.0.8';
 
 iniciarTela({ menu: 'mcli-devolucoes', desenhar: paginaDevolucoes });
 

@@ -2,12 +2,12 @@
 //  modelos_clientes/ficha_modelo/ficha_modelo.js — ficha do modelo de cliente
 //  (dados, fotos e histórico). ?id=<id do modelo>
 // =====================================================================
-import { definirTrilha, esc, fmtData, icone, parametro, janela, aviso } from '../../comum/casca.js?v=2.0.7';
-import { S, ED, url, iniciarTela, mostrar, bt, rotuloCli, tagSit, eventosDoModelo, fato, htmlFotosPorTipo, htmlFotosSaida, linhaDoTempo, registrarAcoes } from '../base_mcli.js?v=2.0.7';
-import { faseDaFoto } from '../fotos.js?v=2.0.7';
-import { sessaoInstrucao, temSessaoGuardada } from '../instrucao.js?v=2.0.7';
-import { puxarDoModelo, janelaLoginInstrucao, faltasNaIP } from '../sincronizar_ip.js?v=2.0.7';
-import { fmtDataHora } from '../folha_devolucao.js?v=2.0.7';
+import { definirTrilha, esc, fmtData, icone, parametro, janela, aviso } from '../../comum/casca.js?v=2.0.8';
+import { S, ED, url, iniciarTela, mostrar, bt, rotuloCli, tagSit, eventosDoModelo, fato, htmlFotosPorTipo, htmlFotosSaida, linhaDoTempo, registrarAcoes } from '../base_mcli.js?v=2.0.8';
+import { faseDaFoto } from '../fotos.js?v=2.0.8';
+import { sessaoInstrucao, temSessaoGuardada } from '../instrucao.js?v=2.0.8';
+import { puxarDoModelo, janelaLoginInstrucao, faltasNaIP } from '../sincronizar_ip.js?v=2.0.8';
+import { fmtDataHora } from '../folha_devolucao.js?v=2.0.8';
 
 iniciarTela({ menu: 'mcli-modelos', desenhar: () => paginaModelo(parametro('id')) });
 
@@ -96,6 +96,7 @@ async function rodar(supa, mid, automatico) {
     const faltas = faltasNaIP((S.modelos.get(mid) || {}).instrucao);
     if (partes.length) aviso(`IP ${ip.n}: ${partes.join(', ')}.` + (faltas.length ? ` Indisponível: ${faltas.join('; ')}.` : ''));
     else if (!automatico) aviso(`IP ${ip.n}: tudo em dia.` + (faltas.length ? ` Indisponível na IP: ${faltas.join('; ')}.` : ''));
+    if (res.indisponiveis.length) aviso(res.indisponiveis.join('; ') + '.', 'erro');
     if (res.falhas) aviso(`${res.falhas} foto(s) da IP ${ip.n} não puderam ser trazidas (veja o console, F12).`, 'erro');
   } catch (e) {
     console.warn(e);

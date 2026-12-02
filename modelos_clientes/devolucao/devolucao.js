@@ -2,9 +2,9 @@
 //  modelos_clientes/devolucao/devolucao.js — uma devolução e o documento A4
 //  (impresso pelo navegador: Ctrl+P ou "Imprimir / PDF"). ?id=<id da devolução>
 // =====================================================================
-import { definirTrilha, esc, fmtData, icone, parametro } from '../../comum/casca.js?v=2.0.7';
-import { htmlFolha, fmtDataHora } from '../folha_devolucao.js?v=2.0.7';
-import { S, url, iniciarTela, mostrar, bt, cli, tagSit, DEV_STATUS, E, legendaFoto } from '../base_mcli.js?v=2.0.7';
+import { definirTrilha, esc, fmtData, icone, parametro } from '../../comum/casca.js?v=2.0.8';
+import { htmlFolha, fmtDataHora } from '../folha_devolucao.js?v=2.0.8';
+import { S, url, iniciarTela, mostrar, bt, cli, tagSit, DEV_STATUS, E, legendaFoto } from '../base_mcli.js?v=2.0.8';
 
 iniciarTela({ menu: 'mcli-devolucoes', desenhar: () => paginaDevolucao(parametro('id')) });
 

@@ -3,11 +3,11 @@
 //  Forno, numeração das corridas, importação das planilhas do Cálculo de
 //  Liga e cópia de segurança. Usa a base do Cálculo de Liga.
 // =====================================================================
-import * as banco from '../../comum/banco.js?v=2.0.7';
-import { aviso, janela, esc, num, hoje, fmtData, icone, baixarArquivo } from '../../comum/casca.js?v=2.0.7';
-import { COL, numeroCorrida } from '../../calculo_liga/calculo.js?v=2.0.7';
-import { lerPlanilha, lerControle, aplicarControle } from '../../calculo_liga/importar_planilhas.js?v=2.0.7';
-import { S, C, est, cfg, semMeta, entNum, iniciarTela, aoMudarDados } from '../../calculo_liga/base_liga.js?v=2.0.7';
+import * as banco from '../../comum/banco.js?v=2.0.8';
+import { aviso, janela, esc, num, hoje, fmtData, icone, baixarArquivo } from '../../comum/casca.js?v=2.0.8';
+import { COL, numeroCorrida } from '../../calculo_liga/calculo.js?v=2.0.8';
+import { lerPlanilha, lerControle, aplicarControle } from '../../calculo_liga/importar_planilhas.js?v=2.0.8';
+import { S, C, est, cfg, semMeta, entNum, iniciarTela, aoMudarDados } from '../../calculo_liga/base_liga.js?v=2.0.8';
 
 iniciarTela({ tela: 'config', trilha: ['Sistema', 'Configurações'], desenhar });
 

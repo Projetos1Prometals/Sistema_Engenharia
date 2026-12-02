@@ -7,7 +7,8 @@
 //  "kv" (só lê quem faz login): "ip:<n>:data" = JSON da IP (peca.cliente,
 //  peca.codigo, peca.descricao, peca.liga, peca.data, peca.destino),
 //  "cfg:ips" = lista com cli/cod/desc/liga mais recentes,
-//  "p:<n>:<foto>" = foto em dataURL (caixa_frente, caixa_traseira, macho).
+//  "p:<n>:<foto>" = foto (caixa_frente, caixa_traseira, macho): "@storage" (arquivo
+//  "<n>/<foto>.jpg" no bucket "fotos" do Storage) ou, foto antiga, dataURL.
 //  Só lê: nada é gravado na Instrução de Processo.
 // =====================================================================
 const SUPA_URL = 'https://etvoolebvbycbqoclyyz.supabase.co';
@@ -158,9 +159,15 @@ export async function lerIPs(supa) {
   return out.sort((a, b) => a.n - b.n);
 }
 
-// Foto da IP como Blob (ou null se não tiver)
+// Foto da IP como Blob (ou null se não tiver). O app da Instrução passou a guardar as fotos no Storage
+// do Supabase (bucket "fotos", arquivo "<n>/<slot>.jpg"); no "kv" fica só a marca "@storage". Foto
+// ainda não migrada continua no "kv" como dataURL.
+const ST_BUCKET = 'fotos';
 export async function fotoDaIP(supa, n, slot) {
   const v = await ler(supa, `p:${n}:${slot}`);
-  if (!v || !String(v).startsWith('data:')) return null;
-  return (await fetch(v)).blob();
+  if (!v) return null;
+  if (String(v).startsWith('data:')) return (await fetch(v)).blob();
+  const { data, error } = await supa.storage.from(ST_BUCKET).download(`${Number(n)}/${slot}.jpg`);
+  if (error) throw new Error(`foto ${slot} da IP ${n} no Storage: ${error.message || error}`);
+  return data && data.size ? (data.type ? data : new Blob([data], { type: 'image/jpeg' })) : null;
 }
