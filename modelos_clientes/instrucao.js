@@ -17,6 +17,8 @@ const SUPA_JS = 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/
 export const DESTINO_CLIENTE = 'Retorno para o cliente';
 // foto da Instrução → tipo da foto aqui
 export const FOTOS_IP = { caixa_frente: 'frente', caixa_traseira: 'traseira', macho: 'macho' };
+// nome da foto na tela da Instrução (identificação original)
+export const NOME_FOTO_IP = { caixa_frente: 'Caixa Frente', caixa_traseira: 'Caixa Traseira', macho: 'Macho' };
 
 let carregando = null;
 function carregarSupabase() {
@@ -72,11 +74,11 @@ export async function sairInstrucao() {
   try { localStorage.removeItem(STORAGE_KEY); } catch { /* sem localStorage */ }
 }
 
-// Fotos que existem na Instrução: Set de "n:slot" (só as chaves, sem baixar as imagens)
-export async function chavesDeFotos(supa) {
+// Fotos que existem na Instrução: Set de "n:slot" (só as chaves, sem baixar as imagens). n = só dessa IP.
+export async function chavesDeFotos(supa, n = null) {
   const out = new Set(), pag = 1000;
   for (let de = 0; ; de += pag) {
-    const { data, error } = await supa.from('kv').select('key').like('key', 'p:%').range(de, de + pag - 1);
+    const { data, error } = await supa.from('kv').select('key').like('key', n != null ? `p:${Number(n)}:%` : 'p:%').range(de, de + pag - 1);
     if (error) throw error;
     (data || []).forEach(({ key }) => { const m = /^p:(\d+):(\w+)$/.exec(key); if (m) out.add(m[1] + ':' + m[2]); });
     if (!data || data.length < pag) break;
@@ -102,8 +104,29 @@ async function ler(supa, chave) {
 const json = v => { try { return typeof v === 'string' ? JSON.parse(v) : v || null; } catch { return null; } };
 const txt = v => String(v ?? '').trim();
 
-// Todas as IPs: [{ n, codigo, cliente, descricao, liga, data, destino, deCliente }]
-// (deCliente = destino "Retorno para o cliente"; as outras só servem para vincular modelo já cadastrado)
+// Revisões da IP (seção "Revisão" da Instrução): "hdr.rev" = nº da revisão atual; "revs" = comentários
+// ([{ n?, txt }], posição i = revisão i+1; o antigo "hdr.revObs" era o comentário da 1ª); "revFotos" =
+// revisões registradas pela Engenharia ({ num, data "dd/mm/aaaa hh:mm", obs }). Só o que está na IP:
+// revisão sem comentário nem data sai sem eles (nada é inventado). → [{ num, comentario, data, obs }]
+export function revisoesDaIP(d) {
+  const atual = parseInt(d['hdr.rev'], 10) || 0;
+  let revs = Array.isArray(d.revs) ? d.revs : [];
+  if (!revs.some(r => txt(r && r.txt)) && txt(d['hdr.revObs'])) revs = [{ txt: d['hdr.revObs'] }];
+  const coment = new Map(), reg = new Map();
+  revs.forEach((r, i) => { const c = txt(r && r.txt); if (c) coment.set(parseInt(r.n, 10) || i + 1, c); });
+  (Array.isArray(d.revFotos) ? d.revFotos : []).forEach(r => { const k = parseInt(r && r.num, 10); if (k > 0) reg.set(k, r); });
+  const max = Math.max(atual, 0, ...coment.keys(), ...reg.keys());
+  const out = [];
+  for (let k = 1; k <= max; k++) {
+    const r = reg.get(k) || {};
+    out.push({ num: k, comentario: coment.get(k) || '', data: txt(r.data), obs: txt(r.obs) });
+  }
+  return out;
+}
+
+// Todas as IPs: [{ n, codigo, cliente, descricao, liga, data, aprovacao, destino, deCliente, temMacho,
+// revisao, revisoes }] (deCliente = destino "Retorno para o cliente"; as outras só servem para vincular
+// modelo já cadastrado). Da IP só se leem Dados da Peça, Frente · Traseira · Macho e Revisão.
 export async function lerIPs(supa) {
   const lista = json(await ler(supa, 'cfg:ips')) || [];
   const meta = new Map(lista.map(x => [Number(x.n), x]));
@@ -125,7 +148,11 @@ export async function lerIPs(supa) {
       descricao: txt(x.desc) || campo('descricao'),
       liga: txt(x.liga) || campo('liga'),
       data: campo('data') || txt(x.ini),
+      aprovacao: campo('aprovacao'),
       destino, deCliente: destino === DESTINO_CLIENTE,
+      temMacho: txt(d['macho.on']) === 'Sim',   // "Tem macho?" da IP (sem resposta = não)
+      revisao: parseInt(d['hdr.rev'], 10) || 0,
+      revisoes: revisoesDaIP(d),
     });
   }
   return out.sort((a, b) => a.n - b.n);

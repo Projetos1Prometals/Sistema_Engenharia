@@ -3,9 +3,9 @@
 //  (aba Comercial da planilha): refinadores com dados técnicos e situação
 //  no estoque. Só consulta; usa a base do Almoxarifado modelos.
 // =====================================================================
-import { esc, icone, filtroDaTela } from '../../comum/casca.js?v=2.0.6';
-import { normCodigo, situacao, chaveDiametro } from '../../almoxarifado_modelos/regras.js?v=2.0.6';
-import { S, C, url, iniciarTela, aoMudarDados, tagSit, fmtValor, kpi, abrirDesenho } from '../../almoxarifado_modelos/base_modelos.js?v=2.0.6';
+import { esc, icone, filtroDaTela } from '../../comum/casca.js?v=2.0.7';
+import { normCodigo, situacao, chaveDiametro } from '../../almoxarifado_modelos/regras.js?v=2.0.7';
+import { S, C, url, iniciarTela, aoMudarDados, tagSit, fmtValor, kpi, abrirDesenho } from '../../almoxarifado_modelos/base_modelos.js?v=2.0.7';
 
 const f = filtroDaTela('comercial', { chip: 'todos', diam: '', q: '' });
 iniciarTela({ ver: ['comercial'], edita: null, menu: 'comercial', trilha: ['Modelos Prometals', 'Lista comercial'], desenhar });

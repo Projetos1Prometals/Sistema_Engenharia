@@ -3,19 +3,19 @@
 //  Clientes e modelos por planilha (Excel/CSV/colado), IPs de cliente da
 //  Instrução de Processo e a saída em planilha (.xlsx) ou cópia (.json).
 // =====================================================================
-import * as banco from '../../comum/banco.js?v=2.0.6';
-import { aviso, janela, esc, fmtData, icone, hoje, baixarArquivo } from '../../comum/casca.js?v=2.0.6';
-import { fmtDataHora } from '../folha_devolucao.js?v=2.0.6';
-import { sessaoInstrucao, lerIPs, emailInstrucao, sairInstrucao, temSessaoGuardada } from '../instrucao.js?v=2.0.6';
-import { modeloDaIP, ipsParaTrazer, importarIPs, textoResultado, janelaLoginInstrucao, sincronizarAuto } from '../sincronizar_ip.js?v=2.0.6';
+import * as banco from '../../comum/banco.js?v=2.0.7';
+import { aviso, janela, esc, fmtData, icone, hoje, baixarArquivo } from '../../comum/casca.js?v=2.0.7';
+import { fmtDataHora } from '../folha_devolucao.js?v=2.0.7';
+import { sessaoInstrucao, lerIPs, emailInstrucao, sairInstrucao, temSessaoGuardada } from '../instrucao.js?v=2.0.7';
+import { modeloDaIP, ipsParaTrazer, importarIPs, textoResultado, textoSemIP, mudouAlgo, modelosSemIP, janelaLoginInstrucao, sincronizarAuto } from '../sincronizar_ip.js?v=2.0.7';
 import {
   CAMPOS_IMPORTACAO, autoMapear, paraData, textoCelula, arrumarCep, arrumarCnpj, separarTitulos,
   lerArquivoPlanilha, lerTextoColado, montarXlsx, norm, digitos,
-} from '../planilha.js?v=2.0.6';
+} from '../planilha.js?v=2.0.7';
 import {
   S, C, ED, COL, STATUS, DEV_STATUS, EV, iniciarTela, mostrar, registrarAcoes, redesenhar,
   cli, prefixo, autorDe, novoId, agoraISO, proximoCodigo, semMeta, eventosOrdenados,
-} from '../base_mcli.js?v=2.0.6';
+} from '../base_mcli.js?v=2.0.7';
 
 // e-mail do login da Instrução guardado neste navegador ('' = não conectado)
 let ipConta = '';
@@ -31,7 +31,7 @@ registrarAcoes({
   'exp-modelo': t => exportarPlanilhaModelo(t),
   'ip-importar': () => janelaInstrucao(),
   'ip-conectar': () => janelaLoginInstrucao(() => { emailInstrucao().then(e => { ipConta = e; redesenhar(); }); sincronizarAuto({ forcar: true }); }),
-  'ip-sinc': () => { aviso('Sincronizando com a Instrução de Processo…'); sincronizarAuto({ forcar: true }).then(r => { if (!r) aviso('Não foi possível sincronizar: a sessão da Instrução venceu (conecte de novo) ou está sem internet.', 'erro'); else if (!r.criados && !r.completados && !r.falhas) aviso('Tudo em dia com a Instrução de Processo.'); }); },
+  'ip-sinc': () => { aviso('Sincronizando com a Instrução de Processo…'); sincronizarAuto({ forcar: true }).then(r => { if (!r) aviso('Não foi possível sincronizar: a sessão da Instrução venceu (conecte de novo) ou está sem internet.', 'erro'); else if (!mudouAlgo(r)) aviso('Tudo em dia com a Instrução de Processo.' + textoSemIP(r)); }); },
   'ip-sair': async () => { await sairInstrucao(); ipConta = ''; redesenhar(); aviso('Desconectado da Instrução de Processo neste navegador.'); },
 });
 iniciarTela({ menu: 'mcli-planilha', desenhar: paginaPlanilha });
@@ -71,9 +71,9 @@ function paginaPlanilha() {
         <div class="mc-acoes"><button class="btn pri" data-acao="imp-rodar" ${imp.rodando ? 'disabled' : ''}>${imp.rodando ? 'Importando…' : `Importar ${imp.linhas.length} linha(s)`}</button><button class="btn" data-acao="imp-limpar" ${imp.rodando ? 'disabled' : ''}>Limpar</button></div>
       </div></div>` : ''}` : ''}
       ${ED ? `<div class="cartao so-ed"><h2>Da Instrução de Processo</h2><div class="corpo">
-        <p class="mut" style="margin-top:0">Traz as IPs com <b>Destino do molde = Retorno para o cliente</b>: cliente, código do produto, descrição, liga e as fotos
-          (caixa frente, caixa traseira e macho, nas fotos de <b>entrada</b>). As IPs com outro destino só se <b>vinculam</b> ao modelo já cadastrado aqui com o mesmo
-          <b>código do produto</b> (não criam modelo novo). IP já trazida não é duplicada, só completa o que estiver em branco aqui. Nada é mudado na Instrução de Processo.</p>
+        <p class="mut" style="margin-top:0">Traz as IPs com <b>Destino do molde = Retorno para o cliente</b>. Da IP vêm só: <b>Dados da Peça</b> (cliente, código do produto, descrição, liga, data, aprovação e destino), as fotos
+          (caixa frente, caixa traseira e macho, nas fotos de <b>entrada</b>, sem perder qualidade) e a <b>Revisão</b> (no histórico do modelo). As IPs com outro destino só se <b>vinculam</b> ao modelo já cadastrado aqui com o mesmo
+          <b>código do produto</b> (não criam modelo novo). A ligação é pelo nº da IP ou pelo código do produto, nunca pelo nome. IP já trazida não é duplicada, só completa o que estiver em branco aqui. Nada é mudado na Instrução de Processo.</p>
         ${ipConta ? `<div class="faixa">Conectado como <b>${esc(ipConta)}</b>: neste navegador, as telas de Modelos de clientes puxam tudo sozinhas ao abrir (no máximo a cada 10 minutos).</div>`
           : `<div class="faixa lar">Não conectado neste navegador. Conecte uma vez com o login da Instrução de Processo e, daí em diante, tudo é puxado sozinho.</div>`}
         <div class="mc-acoes">${ipConta
@@ -159,14 +159,14 @@ async function janelaInstrucao() {
 async function buscarIPs(supa) {
   try {
     aviso('Lendo a Instrução de Processo…');
-    const ips = ipsParaTrazer(await lerIPs(supa));
-    janelaIPsEncontradas(supa, ips);
+    const todas = await lerIPs(supa), ips = ipsParaTrazer(todas);
+    janelaIPsEncontradas(supa, ips, todas);
   } catch (e) {
     console.error(e);
     aviso('Não foi possível ler a Instrução de Processo: ' + (e.message || e), 'erro');
   }
 }
-function janelaIPsEncontradas(supa, ips) {
+function janelaIPsEncontradas(supa, ips, todas) {
   if (!ips.length) { aviso('Nenhuma IP com destino "Retorno para o cliente" nem com código do produto igual ao de um modelo daqui.', 'erro'); return; }
   const linhas = ips.map(ip => ({ ip, m: modeloDaIP(ip) }));
   const novos = linhas.filter(l => !l.m).length;
@@ -175,8 +175,8 @@ function janelaIPsEncontradas(supa, ips) {
     titulo: `Instrução de Processo: ${ips.length} IP(s)`, larga: true,
     html: `<p class="mut" style="margin-top:0">${novos} nova(s) de cliente viram modelo “Na empresa” com a chegada no histórico; ${ips.length - novos} já cadastrada(s) aqui
       (${vinc} com outro destino, achadas pelo código do produto) ficam vinculadas à IP e só completam o que estiver em branco (e as fotos de entrada que faltarem). Cliente que ainda não existe é criado pelo nome.</p>
-      <div class="tab-wrap"><table class="tab"><thead><tr><th>IP</th><th>Código do produto</th><th>Cliente</th><th>Descrição</th><th>Liga</th><th>Destino</th><th>Aqui</th></tr></thead><tbody>
-        ${linhas.map(({ ip, m }) => `<tr><td>${ip.n}</td><td>${esc(ip.codigo)}</td><td>${esc(ip.cliente || '—')}</td><td>${esc(ip.descricao)}</td><td>${esc(ip.liga)}</td><td>${esc(ip.destino || '—')}</td>
+      <div class="tab-wrap"><table class="tab"><thead><tr><th>IP</th><th>Código do produto</th><th>Cliente</th><th>Descrição</th><th>Liga</th><th>Aprovação</th><th>Revisão</th><th>Destino</th><th>Aqui</th></tr></thead><tbody>
+        ${linhas.map(({ ip, m }) => `<tr><td>${ip.n}</td><td>${esc(ip.codigo)}</td><td>${esc(ip.cliente || '—')}</td><td>${esc(ip.descricao)}</td><td>${esc(ip.liga)}</td><td>${esc(ip.aprovacao || "—")}</td><td>${ip.revisao ? String(ip.revisao).padStart(2, "0") : "—"}</td><td>${esc(ip.destino || '—')}</td>
           <td>${m ? `${Number(m.ip) === ip.n ? 'já vinculada' : 'vincular'}: <b>${esc(m.codigo)}</b>` : '<span class="ok">novo</span>'}</td></tr>`).join('')}
       </tbody></table></div>`,
     botoes: [
@@ -184,7 +184,7 @@ function janelaIPsEncontradas(supa, ips) {
       { texto: `Importar ${ips.length} IP(s)`, cls: 'pri', acao: el => {
         el.querySelectorAll('footer button').forEach(b => { b.disabled = true; });
         importarIPs(supa, ips, { progresso: t => aviso(t) })
-          .then(r => aviso(textoResultado(r), r.falhas ? 'erro' : undefined))
+          .then(r => { r.semIP = modelosSemIP(todas); aviso(textoResultado(r), r.falhas ? 'erro' : undefined); })
           .catch(e => { console.error(e); aviso('Falha ao importar: ' + (e.message || e), 'erro'); });
       } },
     ],

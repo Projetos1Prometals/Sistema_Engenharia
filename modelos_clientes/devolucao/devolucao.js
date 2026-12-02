@@ -2,9 +2,9 @@
 //  modelos_clientes/devolucao/devolucao.js — uma devolução e o documento A4
 //  (impresso pelo navegador: Ctrl+P ou "Imprimir / PDF"). ?id=<id da devolução>
 // =====================================================================
-import { definirTrilha, esc, fmtData, icone, parametro } from '../../comum/casca.js?v=2.0.6';
-import { htmlFolha, fmtDataHora } from '../folha_devolucao.js?v=2.0.6';
-import { S, url, iniciarTela, mostrar, bt, cli, tagSit, DEV_STATUS, E } from '../base_mcli.js?v=2.0.6';
+import { definirTrilha, esc, fmtData, icone, parametro } from '../../comum/casca.js?v=2.0.7';
+import { htmlFolha, fmtDataHora } from '../folha_devolucao.js?v=2.0.7';
+import { S, url, iniciarTela, mostrar, bt, cli, tagSit, DEV_STATUS, E, legendaFoto } from '../base_mcli.js?v=2.0.7';
 
 iniciarTela({ menu: 'mcli-devolucoes', desenhar: () => paginaDevolucao(parametro('id')) });
 
@@ -29,6 +29,15 @@ function paginaDevolucao(id) {
       ${d.status === 'entregue' && r.nome ? `<div class="faixa">Retirado por <b>${esc(r.nome)}</b>${r.cpf ? ' · CPF ' + esc(r.cpf) : ''}${r.veiculo ? ' · ' + esc(r.veiculo) : ''}${r.placa ? ' · placa ' + esc(r.placa) : ''} em ${fmtData(r.data)}.</div>` : ''}
       <div class="cartao"><h2>Itens</h2><ul class="mc-lista">${(d.itens || []).map((it, i) => `<li data-acao="ir" data-href="${url('ficha_modelo', { id: it.modeloId })}"><span class="pilula">${i + 1}</span><div class="t"><b>${esc(it.codigo)}</b> · ${esc(it.descricao)}</div><span class="mut peq">${esc(it.partes)} parte(s)</span></li>`).join('')}</ul></div>
       <h2 class="mc-sec">Documento</h2></div>
-      <div class="folha-wrap">${htmlFolha(d, E(), c)}</div>`;
+      <div class="folha-wrap">${htmlFolha(d, E(), c, f => legendaDaFoto(d, f))}</div>`;
   });
+}
+
+// Legenda da foto no documento: tipo/fase gravados na emissão; documento antigo → procura a foto no
+// cadastro do modelo do item (só lê: o cadastro e as fotos não mudam).
+function legendaDaFoto(d, f) {
+  if (f.tipo || f.fase) return legendaFoto(f);
+  const it = (d.itens || [])[Number(f.item) - 1];
+  const m = it && S.modelos.get(it.modeloId);
+  return legendaFoto(m && (m.fotos || []).find(x => x.id === f.id));
 }

@@ -2,10 +2,10 @@
 //  modelos_clientes/configuracoes/configuracoes.js — dados da empresa e texto
 //  da declaração do documento de devolução (eng_config/modelosClientes)
 // =====================================================================
-import * as banco from '../../comum/banco.js?v=2.0.6';
-import { aviso, esc, icone } from '../../comum/casca.js?v=2.0.6';
-import { DECL_PADRAO, CHAVES_EMPRESA } from '../folha_devolucao.js?v=2.0.6';
-import { C, ED, COL, CFG_ID, E, iniciarTela, mostrar, agoraISO } from '../base_mcli.js?v=2.0.6';
+import * as banco from '../../comum/banco.js?v=2.0.7';
+import { aviso, esc, icone } from '../../comum/casca.js?v=2.0.7';
+import { DECL_PADRAO, CHAVES_EMPRESA } from '../folha_devolucao.js?v=2.0.7';
+import { C, ED, COL, CFG_ID, E, iniciarTela, mostrar, agoraISO } from '../base_mcli.js?v=2.0.7';
 
 iniciarTela({ menu: 'mcli-config', desenhar: paginaConfig });
 

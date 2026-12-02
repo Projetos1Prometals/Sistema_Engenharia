@@ -2,11 +2,11 @@
 //  almoxarifado_modelos/ruas_importacao/ruas_importacao.js — tela Ruas e importação
 //  Ruas do almoxarifado, importação da planilha Almoxarifado_Modelos e cópia de segurança.
 // =====================================================================
-import * as banco from '../../comum/banco.js?v=2.0.6';
-import { aviso, janela, esc, num, icone, hoje, baixarArquivo } from '../../comum/casca.js?v=2.0.6';
-import { COL, situacao, lerPosicao, posicoesDaRua } from '../regras.js?v=2.0.6';
-import { lerAlmoxarifado } from '../importar_planilha.js?v=2.0.6';
-import { S, C, ED, iniciarTela, aoMudarDados, somenteLeitura, semMeta } from '../base_modelos.js?v=2.0.6';
+import * as banco from '../../comum/banco.js?v=2.0.7';
+import { aviso, janela, esc, num, icone, hoje, baixarArquivo } from '../../comum/casca.js?v=2.0.7';
+import { COL, situacao, lerPosicao, posicoesDaRua } from '../regras.js?v=2.0.7';
+import { lerAlmoxarifado } from '../importar_planilha.js?v=2.0.7';
+import { S, C, ED, iniciarTela, aoMudarDados, somenteLeitura, semMeta } from '../base_modelos.js?v=2.0.7';
 
 iniciarTela({ ver: ['ruas'], edita: 'ruas', menu: 'ruas', trilha: ['Almoxarifado modelos', 'Ruas e importação'], desenhar });
 

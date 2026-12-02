@@ -5,7 +5,7 @@
 //  no modo local, IndexedDB). Id do arquivo sempre começa com "mcli_"
 //  (o firestore.rules libera esses arquivos para quem edita este módulo).
 // =====================================================================
-import * as banco from '../comum/banco.js?v=2.0.6';
+import * as banco from '../comum/banco.js?v=2.0.7';
 
 export const TIPOS_FOTO = { frente: 'Frente', traseira: 'Traseira', macho: 'Macho', outra: 'Outras' };
 // Fase da foto (pedido do usuário): entrada = fotos da Instrução de Processo / da chegada (foto sem
@@ -64,6 +64,19 @@ export async function enviarFotos(arquivos, aoProgresso) {
     ids.push(id);
   }
   return ids;
+}
+
+// Guarda a imagem como veio, sem reduzir de novo (fotos da Instrução de Processo: já são JPEG de até
+// 1280 px; recomprimir perderia qualidade). Devolve o id.
+export const MAX_ORIGINAL = 20 * 1024 * 1024;
+export async function guardarOriginal(blob) {
+  if (!blob || !blob.size) throw new Error('imagem vazia');
+  if (blob.size > MAX_ORIGINAL) throw new Error('imagem maior que 20 MB');
+  const tipo = blob.type || 'image/jpeg';
+  const id = novoIdFoto();
+  await banco.salvarArquivo(id, new File([blob], tipo === 'image/png' ? 'foto.png' : 'foto.jpg', { type: tipo }));
+  cache.set(id, Promise.resolve(URL.createObjectURL(blob)));
+  return id;
 }
 
 export function urlFoto(id) {

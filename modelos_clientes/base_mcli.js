@@ -8,11 +8,11 @@
 //  Aqui ficam os dados, o acesso, as janelas e as ações comuns às telas.
 //  Permissão: tela "modelosClientes" em Usuários e acessos.
 // =====================================================================
-import * as banco from '../comum/banco.js?v=2.0.6';
-import { montar, definirTrilha, marcarMenu, aviso, janela, esc, fmtData, icone, hoje, podeEditar, podeVer, semAcesso, modoLeitura, endereco, filtroDaTela, ir } from '../comum/casca.js?v=2.0.6';
-import { empresa, fmtDataHora } from './folha_devolucao.js?v=2.0.6';
-import { TIPOS_FOTO, FASES_FOTO, faseDaFoto, enviarFotos, preencherFotos, urlFoto, apagarFoto } from './fotos.js?v=2.0.6';
-import { norm } from './planilha.js?v=2.0.6';
+import * as banco from '../comum/banco.js?v=2.0.7';
+import { montar, definirTrilha, marcarMenu, aviso, janela, esc, fmtData, icone, hoje, podeEditar, podeVer, semAcesso, modoLeitura, endereco, filtroDaTela, ir } from '../comum/casca.js?v=2.0.7';
+import { empresa, fmtDataHora } from './folha_devolucao.js?v=2.0.7';
+import { TIPOS_FOTO, FASES_FOTO, faseDaFoto, enviarFotos, preencherFotos, urlFoto, apagarFoto } from './fotos.js?v=2.0.7';
+import { norm } from './planilha.js?v=2.0.7';
 
 export const COL = {
   clientes: 'eng_clientes', modelos: 'eng_mcli_modelos', eventos: 'eng_mcli_eventos', devolucoes: 'eng_mcli_devolucoes',
@@ -38,6 +38,7 @@ export const EV = {
   ocorrencia: { texto: 'Ocorrência', cor: 'var(--lar)' },
   saida: { texto: 'Devolução ao cliente', cor: 'var(--az)' },
   movimentacao: { texto: 'Movimentação', cor: 'var(--mut)' },
+  revisao: { texto: 'Revisão (Instrução de Processo)', cor: 'var(--roxo)' },   // vem da IP; não se edita aqui
 };
 export const EV_TITULO = { entrada: 'Nova chegada do modelo', conserto: 'Conserto do modelo', ocorrencia: 'Ocorrência' };
 export const MATERIAIS = ['Madeira', 'Alumínio', 'Resina', 'Isopor (EPS)', 'Aço', 'Ferro fundido', 'Madeira + alumínio'];
@@ -87,7 +88,7 @@ function chegou(nome) {
   if (!desenhado) {
     desenhado = true; window.scrollTo(0, 0); desenhar();
     // puxa sozinho da Instrução de Processo (só quem edita; precisa do login guardado neste navegador)
-    if (ED) import('./sincronizar_ip.js?v=2.0.6').then(x => x.sincronizarAuto()).catch(e => console.warn(e));
+    if (ED) import('./sincronizar_ip.js?v=2.0.7').then(x => x.sincronizarAuto()).catch(e => console.warn(e));
   }
   else if (pagina && !pagina.fixa) pagina.atualizar();
 }
@@ -225,12 +226,21 @@ export function htmlFotosSaida(m, editar) {
     ${editar ? `<label class="add-foto so-ed">${icone('camera')} Adicionar<input type="file" accept="image/*" multiple data-enviar-tipo="outra" data-enviar-fase="saida" data-modelo="${esc(m.id)}"></label>` : ''}
     ${!fs.length && !editar ? '<span class="mut peq">Sem foto.</span>' : ''}</div>`;
 }
+// Foto que veio da Instrução de Processo: guarda a IP e a foto de lá (identificação original)
+const NOME_SLOT_IP = { caixa_frente: 'Caixa Frente', caixa_traseira: 'Caixa Traseira', macho: 'Macho' };
+export const origemFoto = f => (f && f.origem === 'instrucao' ? `Da Instrução de Processo, IP ${f.ip}${f.slot ? ' · ' + (NOME_SLOT_IP[f.slot] || f.slot) : ''}` : '');
+// Legenda da foto no documento de devolução: "Frente", "Traseira", "Macho", "Entrada", "Saída"
+export function legendaFoto(f) {
+  if (!f) return '';
+  if (faseDaFoto(f) === 'saida') return 'Saída';
+  return f.tipo && f.tipo !== 'outra' ? TIPOS_FOTO[f.tipo] || '' : 'Entrada';
+}
 export function htmlFotosPorTipo(m, editar, fase = 'entrada') {
   const fotos = (m.fotos || []).filter(f => faseDaFoto(f) === fase);
   return `<div class="mc-fotos">${Object.entries(TIPOS_FOTO).map(([tipo, nome]) => {
     const fs = fotos.filter(f => (f.tipo || 'outra') === tipo);
     return `<div class="mc-foto-grupo"><div class="mc-foto-tit">${nome}${tipo === 'macho' ? ' <span class="mut">(opcional)</span>' : ''}</div>
-      <div class="galeria">${fs.map(f => `<button class="ph" data-acao="foto" data-id="${esc(f.id)}" data-modelo="${esc(m.id)}"><img data-foto="${esc(f.id)}" alt="${nome}"></button>`).join('')}
+      <div class="galeria">${fs.map(f => `<button class="ph" data-acao="foto" data-id="${esc(f.id)}" data-modelo="${esc(m.id)}" title="${esc(origemFoto(f) || nome)}"><img data-foto="${esc(f.id)}" alt="${nome}">${f.origem === 'instrucao' ? `<span class="ph-ip">IP ${esc(f.ip)}</span>` : ''}</button>`).join('')}
         ${editar ? `<label class="add-foto so-ed">${icone('camera')} Adicionar<input type="file" accept="image/*" ${tipo === 'outra' ? 'multiple' : ''} data-enviar-tipo="${tipo}" data-enviar-fase="${fase}" data-modelo="${esc(m.id)}"></label>` : ''}
         ${!fs.length && !editar ? '<span class="mut peq">Sem foto.</span>' : ''}</div></div>`;
   }).join('')}</div>`;
@@ -250,13 +260,16 @@ export function linhaDoTempo(evs, mostrarModelo) {
       ${e.descricao ? `<div class="ev-txt">${e.tipo === 'conserto' ? '<span class="mut">Variação observada: </span>' : ''}${esc(e.descricao)}</div>` : ''}
       ${e.solucao ? `<div class="ev-txt"><span class="mut">Conserto realizado: </span>${esc(e.solucao)}</div>` : ''}
       ${e.responsavel ? `<div class="ev-txt mut peq">Responsável: ${esc(e.responsavel)}</div>` : ''}
+      ${e.tipo === 'revisao' && !e.descricao ? '<div class="ev-txt mut">Sem comentário na IP.</div>' : ''}
+      ${e.tipo === 'revisao' && e.obs ? `<div class="ev-txt"><span class="mut">Observação da Engenharia: </span>${esc(e.obs)}</div>` : ''}
+      ${e.tipo === 'revisao' && !e.data ? '<div class="ev-txt mut peq">Data da revisão não informada na IP.</div>' : ''}
       ${fotos}
       <div class="mut peq" style="margin-top:4px">${autorDe(e) ? 'por ' + esc(autorDe(e)) + ' · ' : ''}${fmtDataHora(e.criadoEm)}</div>
       ${w || (dev && !mostrarModelo) ? `<div class="ev-ferr">
         ${dev && !mostrarModelo ? `<a class="btn peq" href="${url('devolucao', { id: dev.id })}">Documento ${esc(dev.numero)}</a>` : ''}
         ${w && e.tipo === 'conserto' && e.situacao === 'aberto' ? bt('Concluir conserto', 'ev-concluir', 'peq pri', `data-id="${esc(e.id)}"`) : ''}
         ${w && ['entrada', 'conserto', 'ocorrencia'].includes(e.tipo) ? bt('Editar', 'ev-editar', 'peq', `data-id="${esc(e.id)}"`) : ''}
-        ${w ? bt('Excluir', 'ev-excluir', 'peq perigo', `data-id="${esc(e.id)}"`) : ''}</div>` : ''}
+        ${w && e.tipo !== 'revisao' ? bt('Excluir', 'ev-excluir', 'peq perigo', `data-id="${esc(e.id)}"`) : ''}</div>` : ''}
     </div></li>`;
   }).join('')}</ul>`;
 }
@@ -357,6 +370,7 @@ export function janelaFoto(fid, mid) {
   janela({
     titulo: !f ? 'Foto' : faseDaFoto(f) === 'saida' ? 'Foto de saída' : `Foto de entrada · ${TIPOS_FOTO[f.tipo || 'outra'] || ''}`, larga: true, soLeitura: !ED,
     html: `<img class="mc-grande" data-foto="${esc(fid)}" alt="Foto">
+      ${origemFoto(f) ? `<p class="mut peq" style="margin:8px 0 0">${esc(origemFoto(f))} (qualidade original).</p>` : ''}
       ${f && ED ? `<div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:12px">
         <label class="campo" style="max-width:240px${faseDaFoto(f) === 'saida' ? ';display:none' : ''}">Tipo da foto<select class="ent" id="fTipo">${Object.entries(TIPOS_FOTO).map(([t, n]) => `<option value="${t}" ${(f.tipo || 'outra') === t ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
         <label class="campo" style="max-width:240px">Entrada ou saída<select class="ent" id="fFase">${Object.entries(FASES_FOTO).map(([t, n]) => `<option value="${t}" ${faseDaFoto(f) === t ? 'selected' : ''}>${n}</option>`).join('')}</select></label></div>` : ''}`,
@@ -549,7 +563,12 @@ export function janelaDevolucao(pre) {
       if (!cid) { aviso('Escolha o cliente.', 'erro'); return false; }
       if (!ids.length) { aviso('Marque pelo menos um modelo para devolver.', 'erro'); return false; }
       const itens = ids.map(id => { const m = S.modelos.get(id) || {}; return { modeloId: id, codigo: m.codigo || '', descricao: m.descricao || '', referencia: m.referencia || '', partes: m.partes ?? '' }; });
-      let fotos = [...el.querySelectorAll('input[name=foto]:checked')].map(i => { const [id, item] = i.value.split('|'); return { id, item: Number(item) || 0 }; });
+      // cada foto leva o nº do item (anexo do modelo no documento) e o tipo/fase do cadastro (legenda)
+      let fotos = [...el.querySelectorAll('input[name=foto]:checked')].map(i => {
+        const [id, item] = i.value.split('|'), n = Number(item) || 0;
+        const fm = n ? ((S.modelos.get(ids[n - 1]) || {}).fotos || []).find(x => x.id === id) : null;
+        return fm ? { id, item: n, tipo: fm.tipo || 'outra', fase: faseDaFoto(fm) } : { id, item: n };
+      });
       const ex = el.querySelector('#dExtra');
       if (ex && ex.files.length) {
         el.querySelectorAll('footer button').forEach(b => { b.disabled = true; });

@@ -2,11 +2,12 @@
 //  modelos_clientes/ficha_modelo/ficha_modelo.js — ficha do modelo de cliente
 //  (dados, fotos e histórico). ?id=<id do modelo>
 // =====================================================================
-import { definirTrilha, esc, fmtData, icone, parametro, janela, aviso } from '../../comum/casca.js?v=2.0.6';
-import { S, ED, url, iniciarTela, mostrar, bt, rotuloCli, tagSit, eventosDoModelo, fato, htmlFotosPorTipo, htmlFotosSaida, linhaDoTempo, registrarAcoes } from '../base_mcli.js?v=2.0.6';
-import { faseDaFoto } from '../fotos.js?v=2.0.6';
-import { sessaoInstrucao, temSessaoGuardada } from '../instrucao.js?v=2.0.6';
-import { puxarFotosDoModelo, janelaLoginInstrucao } from '../sincronizar_ip.js?v=2.0.6';
+import { definirTrilha, esc, fmtData, icone, parametro, janela, aviso } from '../../comum/casca.js?v=2.0.7';
+import { S, ED, url, iniciarTela, mostrar, bt, rotuloCli, tagSit, eventosDoModelo, fato, htmlFotosPorTipo, htmlFotosSaida, linhaDoTempo, registrarAcoes } from '../base_mcli.js?v=2.0.7';
+import { faseDaFoto } from '../fotos.js?v=2.0.7';
+import { sessaoInstrucao, temSessaoGuardada } from '../instrucao.js?v=2.0.7';
+import { puxarDoModelo, janelaLoginInstrucao, faltasNaIP } from '../sincronizar_ip.js?v=2.0.7';
+import { fmtDataHora } from '../folha_devolucao.js?v=2.0.7';
 
 iniciarTela({ menu: 'mcli-modelos', desenhar: () => paginaModelo(parametro('id')) });
 
@@ -43,9 +44,11 @@ function paginaModelo(id) {
         ${fato('Última movimentação', fmtData(m.ultimaMov))}
         ${m.obs ? `<div style="grid-column:1/-1"><dt>Observações</dt><dd style="white-space:pre-wrap">${esc(m.obs)}</dd></div>` : ''}
       </dl></div></div>
-      <div class="cartao"><h2><span class="cresce">${icone('camera')} Fotos de entrada (${nFase('entrada')})</span>
-        ${ED && (m.ip || m.codProduto) ? bt(icone('baixar') + ' Puxar da Instrução de Processo', 'fotos-ip', 'so-ed', `data-id="${esc(id)}"`) : ''}</h2><div class="corpo">
-        <p class="mut peq" style="margin-top:0">Como o modelo chegou: fotos da Instrução de Processo (caixa frente, caixa traseira e macho) ou tiradas na chegada.</p>${htmlFotosPorTipo(m, ED, 'entrada')}</div></div>
+      <div class="cartao"><h2><span class="cresce">Instrução de Processo</span>
+        ${ED && (m.ip || m.codProduto) ? bt(icone('baixar') + ' Puxar da Instrução de Processo', 'fotos-ip', 'so-ed', `data-id="${esc(id)}"`) : ''}</h2>
+        <div class="corpo">${htmlInstrucao(m)}</div></div>
+      <div class="cartao"><h2>${icone('camera')} Fotos de entrada (${nFase('entrada')})</h2><div class="corpo">
+        <p class="mut peq" style="margin-top:0">Como o modelo chegou: fotos da Instrução de Processo (caixa frente, caixa traseira e macho, marcadas “IP”) ou tiradas na chegada.</p>${htmlFotosPorTipo(m, ED, 'entrada')}</div></div>
       <div class="cartao"><h2>${icone('camera')} Fotos de saída (${nFase('saida')})</h2><div class="corpo">
         <p class="mut peq" style="margin-top:0">Fotos que o comercial tira quando o modelo vai ser devolvido.</p>${htmlFotosSaida(m, ED)}</div></div>
       <div class="cartao"><h2>Histórico</h2><div class="corpo">${evs.length ? linhaDoTempo(evs, false) : '<p class="vazio">Sem registros ainda.</p>'}</div></div>`;
@@ -53,12 +56,31 @@ function paginaModelo(id) {
   mostrar('mcli-modelos', ['Modelos'], desenhar);
 }
 
-// ---------- Fotos de entrada da Instrução de Processo (pedido do usuário: automático) ----------
-// Ao abrir a ficha, com o login da Instrução guardado neste navegador, as fotos de entrada que faltam
-// são puxadas sozinhas (uma vez por abertura). O botão faz o mesmo e pede o login se ainda não houver.
-registrarAcoes({ 'fotos-ip': t => puxarFotos(t.dataset.id, false) });
+// ---------- Instrução de Processo (pedido do usuário: automático) ----------
+// Ao abrir a ficha, com o login da Instrução guardado neste navegador, o modelo é atualizado sozinho
+// (Dados da Peça, fotos de entrada que faltam, revisões no histórico) uma vez por abertura, se ainda não
+// foi lido da IP ou se faltam as fotos de frente/traseira. O botão faz o mesmo e pede o login se não houver.
+registrarAcoes({ 'fotos-ip': t => puxar(t.dataset.id, false) });
 
-async function puxarFotos(mid, automatico) {
+// Quadro com o que veio da IP (modelo.instrucao) e o que a IP não tem
+function htmlInstrucao(m) {
+  const r = m.instrucao;
+  if (!r) return m.ip ? `<p class="mut" style="margin:0">Vinculado à IP ${esc(m.ip)}, ainda não lida por inteiro. Use “Puxar da Instrução de Processo”.</p>`
+    : `<p class="mut" style="margin:0">${m.codProduto ? 'Nenhuma IP lida para este código do produto ainda.' : 'Sem código do produto: não há como achar a IP deste modelo.'}</p>`;
+  const tem = new Set(r.fotos || []);
+  const foto = (slot, nome) => (tem.has(slot) ? `${nome} ✓` : slot === 'macho' && !r.temMacho ? `${nome}: peça sem macho` : `${nome}: <span style="color:var(--verm)">não tem</span>`);
+  const faltas = faltasNaIP(r);
+  return `<dl class="mc-fatos">
+      ${fato('IP', 'IP ' + esc(r.n))}${fato('Data', esc(r.data))}${fato('Cliente na IP', esc(r.cliente))}
+      ${fato('Código', esc(r.codigo))}${fato('Descrição na IP', esc(r.descricao))}${fato('Liga', esc(r.liga))}
+      ${fato('Aprovação', esc(r.aprovacao))}${fato('Destino do molde', esc(r.destino))}${fato('Revisão atual', r.revisao ? String(r.revisao).padStart(2, '0') : '00')}
+      ${fato('Fotos na IP', [foto('caixa_frente', 'Caixa Frente'), foto('caixa_traseira', 'Caixa Traseira'), foto('macho', 'Macho')].join(' · '))}
+    </dl>
+    ${faltas.length ? `<ul class="mc-ip-faltas mut peq">${faltas.map(x => `<li>Indisponível: ${esc(x)}</li>`).join('')}</ul>` : ''}
+    <p class="mut peq" style="margin:8px 0 0">Lido da Instrução de Processo em ${fmtDataHora(r.lidoEm)}. Os campos do modelo só são preenchidos pela IP quando estão em branco aqui; as revisões ficam no histórico.</p>`;
+}
+
+async function puxar(mid, automatico) {
   const supa = await sessaoInstrucao();
   if (!supa) { if (!automatico) janelaLoginInstrucao(s => rodar(s, mid, false)); return; }
   return rodar(supa, mid, automatico);
@@ -66,19 +88,25 @@ async function puxarFotos(mid, automatico) {
 async function rodar(supa, mid, automatico) {
   try {
     if (!automatico) aviso('Lendo a Instrução de Processo…');
-    const { ip, novas } = await puxarFotosDoModelo(supa, mid);
-    if (novas.length) aviso(`${novas.length} foto(s) da IP ${ip.n} adicionada(s) na entrada.`);
-    else if (!automatico) aviso(`Nada a puxar: a IP ${ip.n} não tem as fotos que faltam aqui.`);
+    const { ip, res } = await puxarDoModelo(supa, mid);
+    const partes = [];
+    if (res.fotos) partes.push(`${res.fotos} foto(s) de entrada`);
+    if (res.revisoes) partes.push(`${res.revisoes} revisão(ões) no histórico`);
+    if (res.completados && !res.fotos) partes.push('dados completados');
+    const faltas = faltasNaIP((S.modelos.get(mid) || {}).instrucao);
+    if (partes.length) aviso(`IP ${ip.n}: ${partes.join(', ')}.` + (faltas.length ? ` Indisponível: ${faltas.join('; ')}.` : ''));
+    else if (!automatico) aviso(`IP ${ip.n}: tudo em dia.` + (faltas.length ? ` Indisponível na IP: ${faltas.join('; ')}.` : ''));
+    if (res.falhas) aviso(`${res.falhas} foto(s) da IP ${ip.n} não puderam ser trazidas (veja o console, F12).`, 'erro');
   } catch (e) {
     console.warn(e);
-    if (!automatico) aviso('Não foi possível puxar as fotos: ' + (e.message || e), 'erro');
+    if (!automatico) aviso('Sem correspondência na Instrução de Processo: ' + (e.message || e), 'erro');
   }
 }
 let jaTentou = false;
 function tentarAuto(m) {
   if (jaTentou || !ED || !m || !(m.ip || m.codProduto) || !temSessaoGuardada()) return;
   const tem = new Set((m.fotos || []).filter(f => faseDaFoto(f) === 'entrada').map(f => f.tipo));
-  if (tem.has('frente') && tem.has('traseira')) return;
+  if (m.instrucao && tem.has('frente') && tem.has('traseira')) return;
   jaTentou = true;
-  puxarFotos(m.id, true);
+  puxar(m.id, true);
 }

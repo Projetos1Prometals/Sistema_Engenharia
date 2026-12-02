@@ -26,7 +26,7 @@ em português. Visão geral e passo a passo de instalação: `LEIA-ME.md`.
 
 ## Versão (cache do navegador)
 - **Um número só** para tudo: `VERSAO` em `comum/casca.js` = o `?v=` de **todos** os `import`, `<script>` e `<link>`
-  (hoje 2.0.6). Ao mudar qualquer .js/.css, suba a versão em todos de uma vez
+  (hoje 2.0.7). Ao mudar qualquer .js/.css, suba a versão em todos de uma vez
   (`sed -i -E "s/\?v=[0-9]+\.[0-9]+\.[0-9]+/?v=X.Y.Z/g"` nos .js/.html), para o navegador não misturar arquivos novos com
   antigos do cache (e `casca.js`/`banco.js` não virarem duas cópias, o que quebra o acesso carregado).
 
@@ -132,6 +132,10 @@ fundo branco, bordas pretas finas, cabeçalhos cinza.
   `saida` (devolução). Devolução: `emitida` → `entregue` (Registrar retirada: modelos viram Devolvido + evento `saida`)
   ou `cancelada` (modelos voltam para Na empresa; só a cancelada pode ser excluída).
 - **Documento de devolução**: impresso pelo navegador (Ctrl+P ou "Imprimir / PDF" na página da devolução), como o boletim.
+  **Registro fotográfico** (pedido do usuário, 2026-12-01): um bloco por modelo da tabela, "ANEXO n — MODELO <referência ou código>", na ordem
+  dos itens, só com as fotos daquele item (`foto.item`); fotos anexadas só ao documento (item 0) vão em "FOTOS DA RETIRADA". Legenda
+  Frente/Traseira/Macho/Entrada/Saída: `tipo`/`fase` gravados na emissão ou, em documento antigo, lidos do cadastro do modelo. Cada bloco é
+  uma tabela (o título se repete se passar de página; linhas de fotos não se partem); colunas 1/2/3 pelo nº de fotos, linhas equilibradas.
   O CSS de impressão esconde tudo de `#conteudo` menos `.folha-wrap`. Campos da retirada em branco saem como linha.
 - **Fotos** do modelo: `fotos: [{id, tipo, fase}]`, tipo `frente` / `traseira` / `macho` (opcional) / `outra`; `fase: 'saida'` = foto que o
   comercial tira na devolução (sem `fase` = **entrada**: da Instrução de Processo / da chegada). A ficha mostra os dois quadros
@@ -145,6 +149,7 @@ fundo branco, bordas pretas finas, cabeçalhos cinza.
   **`produto/index.html?codigo=<código>`** (descrição, referência/desenho, cliente, liga, partes, material, localização, situação, fotos
   frente/traseira/macho). A Instrução de Processo vai abrir
   `…/modelos_clientes/produto/index.html?codigo=<código>` (o endereço antigo `…/modelos-clientes/index.html#/produto/<código>` ainda funciona pelo `404.html`; quem abre precisa de login e de "Modelos de clientes" ao menos "Só ver").
+- **O que vem da IP** (pedido do usuário, 2026-12-01; só isto): **Dados da Peça** → dados do modelo (só campo vazio) + resumo em  `modelo.instrucao` (nº, data, cliente, código, descrição, liga, aprovação, destino, `temMacho`, revisão atual, `fotos` = slots que a IP tem;  a ficha mostra o quadro "Instrução de Processo" e o que falta, `faltasNaIP()`); **Frente · Traseira · Macho** → fotos de entrada com os bytes  originais (`guardarOriginal()`, sem recomprimir) e `{ origem: 'instrucao', ip, slot }` (selo "IP n"); **Revisão** (`hdr.rev`, `revs[]`, `revFotos[]`)  → eventos `tipo: 'revisao'` no histórico, id `ip-<n>-rev-<k>` (atualiza, não duplica, não apaga; sem Editar/Excluir). Tudo passa por `aplicarIP()`  em `sincronizar_ip.js` (automático, importação manual e botão da ficha). Modelo com código do produto sem IP: avisado (`modelosSemIP()`).
 - **Da Instrução de Processo** (`instrucao.js` = leitura do Supabase; `sincronizar_ip.js` = gravação aqui): lê `kv`
   (`ip:<n>:data` + `cfg:ips`; fotos `p:<n>:<slot>`, dataURL) e traz as IPs com `peca.destino` = "Retorno para o cliente"
   (ou o antigo "Volta para o dono"): cliente (criado pelo nome), `codProduto`, descrição, liga, `ip` = nº, e as fotos

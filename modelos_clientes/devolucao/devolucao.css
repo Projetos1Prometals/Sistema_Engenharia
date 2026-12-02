@@ -26,14 +26,24 @@
 .p-items .c{text-align:center}
 .p-anexo{display:flex;border-bottom:1.5px solid #111;padding:3px 0;gap:10px}
 .p-anexo>*{flex:1}
-.p-fotos{flex:1;display:grid;gap:8px;padding:10px 6%;min-height:200px;align-content:center}
-.p-fotos.n2,.p-fotos.n3,.p-fotos.n4{grid-template-columns:1fr 1fr}
-.p-fotos figure{margin:0;text-align:center}
-.p-fotos img{max-width:100%;max-height:330px;object-fit:contain}
+/* Registro fotográfico: um bloco (ANEXO n — MODELO x) por modelo, na ordem da tabela */
+.p-reg{flex:1;padding:8px 0 10px}
+.p-anx{border:1px solid #111;margin-bottom:10px}
+.p-anx th{background:#e9e9e9;border-bottom:1px solid #111;text-align:left;padding:4px 6px;font-size:10px;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.p-anx-t{font-weight:800;letter-spacing:.02em}
+.p-anx-s{font-weight:400;color:#333;margin-left:8px}
+.p-anx td{padding:6px 8px}
+.p-fotos{display:flex;justify-content:center;align-items:flex-start;gap:10px}
+.p-fotos figure{margin:0;text-align:center;flex:0 0 calc((100% - 20px) / 3)}
+.p-fotos.c1 figure{flex-basis:70%}
+.p-fotos.c2 figure{flex-basis:calc((100% - 10px) / 2)}
+.p-fotos img{display:block;margin:0 auto;max-width:100%;height:auto;object-fit:contain}
+.p-fotos.c1 img{max-height:300px}
+.p-fotos.c2 img{max-height:230px}
+.p-fotos.c3 img{max-height:170px}
 .p-fotos img:not([src]){width:100%;height:120px;background:#eee}
-.p-fotos.n3 img,.p-fotos.n4 img{max-height:180px}
-.p-fotos figcaption{font-size:8.5px;color:#444}
-.p-nofoto{border:1px dashed #aaa;color:#888;display:grid;place-items:center;height:160px}
+.p-fotos figcaption{font-size:8.5px;color:#444;margin-top:2px;font-weight:700;text-transform:uppercase;letter-spacing:.04em}
+.p-nofoto{border:1px dashed #aaa;color:#888;display:grid;place-items:center;height:56px}
 .p-decl{border-top:1.5px solid #111;padding-top:6px;font-size:9.5px;line-height:1.6}
 .p-sign{display:flex;gap:40px;margin-top:30px;font-size:8.5px;text-align:center}
 .p-sign div{flex:1;border-top:1px solid #111;padding-top:3px}
@@ -47,10 +57,12 @@
   #conteudo:has(.folha-wrap)>:not(.folha-wrap){display:none!important}
   .folha-wrap{background:none!important;padding:0!important;border-radius:0;overflow:visible}
   .paper{box-shadow:none;max-width:none;min-width:0;width:100%;aspect-ratio:auto;min-height:276mm;padding:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-  .p-fotos{padding:8px 4%}
-  .p-fotos.n1 img{max-height:120mm}
-  .p-fotos.n2 img{max-height:95mm}
-  .p-fotos.n3 img,.p-fotos.n4 img{max-height:58mm}
-  .p-fotos figure{break-inside:avoid}
+  /* bloco inteiro numa página quando cabe; senão quebra entre linhas de fotos e o título (thead) se repete */
+  .p-anx{break-inside:avoid}
+  .p-anx thead{display:table-header-group}
+  .p-anx tr{break-inside:avoid}
+  .p-fotos.c1 img{max-height:105mm}
+  .p-fotos.c2 img{max-height:78mm}
+  .p-fotos.c3 img{max-height:55mm}
   .p-decl,.p-sign{break-inside:avoid}
 }
