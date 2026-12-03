@@ -105,9 +105,9 @@ service cloud.firestore {
       allow read: if leModelos();
       allow write: if edita('ruas') || edita('modelos');
     }
-    match /eng_arquivos/{id} {          // PDFs dos desenhos (modelo_…) e fotos dos modelos de clientes (mcli_…)
-      allow read: if id.matches('mcli_.*') ? leMcli() : leModelos();
-      allow write: if id.matches('mcli_.*') ? editaMcli() : edita('modelos');
+    match /eng_arquivos/{id} {          // PDFs dos desenhos (modelo_…), fotos dos modelos de clientes (mcli_…) e PDFs do laboratório (laudo_…)
+      allow read: if id.matches('mcli_.*') ? leMcli() : id.matches('laudo_.*') ? leLiga() : leModelos();
+      allow write: if id.matches('mcli_.*') ? editaMcli() : id.matches('laudo_.*') ? edita('retornos') : edita('modelos');
     }
 
     // ---------- Modelos de clientes (tela "modelosClientes") ----------
@@ -126,6 +126,12 @@ service cloud.firestore {
     match /eng_mcli_devolucoes/{id} {
       allow read: if leMcli();
       allow write: if editaMcli();
+    }
+
+    // ---------- Robô do app comercial de pedidos (Supabase): só lê os modelos, nunca grava ----------
+    match /{colecao}/{doc} {
+      allow read: if logado() && email() in ['integracao@prometals.co']
+        && colecao == 'eng_modelos';
     }
   }
 }

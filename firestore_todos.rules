@@ -17,8 +17,13 @@ service cloud.firestore {
     function admin() {
       return logado() && email() in ['projetos1@prometals.co'];
     }
+    // Conta de robô (ponte do app comercial de pedidos, no Supabase): só LÊ os modelos,
+    // nunca grava, mesmo que alguém a cadastre em "Usuários e acessos".
+    function robo() {
+      return logado() && email() in ['integracao@prometals.co'];
+    }
     function cadastrado() {
-      return admin() || (logado() && exists(/databases/$(database)/documents/eng_acessos/$(email())));
+      return admin() || (logado() && !robo() && exists(/databases/$(database)/documents/eng_acessos/$(email())));
     }
 
     match /eng_acessos/{id} {
@@ -29,6 +34,11 @@ service cloud.firestore {
     // Demais dados do sistema: coleções que começam com "eng_"
     match /{colecao}/{doc} {
       allow read, write: if colecao.matches('eng_.*') && colecao != 'eng_acessos' && cadastrado();
+    }
+
+    // Robô (ponte do app comercial de pedidos, Edge Function do Supabase): só lê os modelos da Prometals
+    match /{colecao}/{doc} {
+      allow read: if robo() && colecao == 'eng_modelos';
     }
   }
 }

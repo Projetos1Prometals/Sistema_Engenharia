@@ -2,9 +2,9 @@
 //  comum/casca.js — barra lateral, topo, login obrigatório e ajudantes
 //  de tela (avisos, janelas, ícones, formatação) usados por todos os módulos.
 // =====================================================================
-import * as banco from './banco.js?v=2.0.9';
+import * as banco from './banco.js?v=2.0.10';
 
-export const VERSAO = '2.0.9';
+export const VERSAO = '2.0.10';
 
 // ---------- quem acessa o quê (tela Usuários e acessos) ----------
 // Cada usuário tem um documento em eng_acessos (id = e-mail em minúsculas):
@@ -214,6 +214,7 @@ const MENU = [
     { id: 'corridas', nome: 'Corridas', ic: 'chama', href: 'calculo_liga/corridas/index.html' },
     { id: 'amostras', nome: 'Amostras do dia', ic: 'tubo', href: 'calculo_liga/amostras_dia/index.html' },
     { id: 'retornos', nome: 'Retornos', ic: 'reciclar', href: 'calculo_liga/retornos/index.html' },
+    { id: 'consumo', tela: 'corridas', nome: 'Consumo de materiais', ic: 'caixas', href: 'calculo_liga/consumo/index.html' },
     { id: 'ligas', nome: 'Ligas e normas', ic: 'frasco', href: 'calculo_liga/ligas_normas/index.html' },
     { id: 'materiais', nome: 'Sucatas e ferroligas', ic: 'caixas', href: 'calculo_liga/sucatas_ferroligas/index.html' },
   ] },

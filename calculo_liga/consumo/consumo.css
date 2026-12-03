@@ -1,0 +1,22 @@
+/* calculo_liga/consumo/consumo.css — estilos só desta tela (os comuns do módulo estão em ../calculo_liga.css) */
+.tab-consumo th, .tab-consumo td{padding:8px 10px}
+.tab-consumo th.mat{text-align:right;white-space:normal;min-width:70px;line-height:1.25}
+.tab-consumo th.mat small{display:block;font-weight:500;letter-spacing:0;text-transform:none;opacity:.75}
+.tab-consumo th.grupo{text-align:center;border-bottom:1px solid var(--linha2)}
+.tab-consumo th.grupo.suc{color:var(--az)}
+.tab-consumo th.grupo.lig{color:var(--lar2)}
+.tab-consumo td.num, .tab-consumo th.mat{font-variant-numeric:tabular-nums}
+/* 1ª coluna (período) fica parada ao rolar para o lado */
+.tab-consumo th:first-child, .tab-consumo td:first-child{position:sticky;left:0;z-index:1;background:var(--card);white-space:nowrap}
+.tab-consumo tbody tr.clic:hover td:first-child{background:var(--card2)}
+.tab-consumo .sep{border-left:1px solid var(--linha2)}
+.tab-consumo tfoot td{font-weight:800;border-top:2px solid var(--linha2);background:var(--card2)}
+.tab-consumo tfoot td:first-child{background:var(--card2)}
+.tab-consumo tr.detalhe td{background:var(--bg2);font-size:12.5px}
+.tab-consumo tr.detalhe td:first-child{background:var(--bg2)}
+.tab-consumo .zero{color:var(--mut);opacity:.5}
+
+@media print{
+  .tab-consumo{font-size:9pt}
+  .tab-consumo th:first-child, .tab-consumo td:first-child{position:static}
+}

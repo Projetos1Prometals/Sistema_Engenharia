@@ -2,12 +2,12 @@
 //  calculo_liga/retornos/retornos.js — tela Retornos
 //  Análise do laboratório (PDF) e saldo de cada retorno.
 // =====================================================================
-import * as banco from '../../comum/banco.js?v=2.0.9';
-import { aviso, janela, esc, num, fmtKg, fmtData, icone, podeEditar, endereco, filtroDaTela } from '../../comum/casca.js?v=2.0.9';
-import { ELEMENTOS, ELEMENTOS_LAB_EXTRA, COL, mesmaLiga, codigoRetornoDaCorrida, temAnalise } from '../calculo.js?v=2.0.9';
-import { lerLaudoOuAvisar } from '../laudo.js?v=2.0.9';
-import { criarCertificadosAuto, codigoRetornoDoCert, COL_CERTS } from '../../certificados/auto.js?v=2.0.9';
-import { S, C, ED, ligaDe, semMeta, ent, entNum, optLigas, fmtComp, url, iniciarTela, aoMudarDados } from '../base_liga.js?v=2.0.9';
+import * as banco from '../../comum/banco.js?v=2.0.10';
+import { aviso, janela, esc, num, fmtKg, fmtData, icone, podeEditar, endereco, filtroDaTela } from '../../comum/casca.js?v=2.0.10';
+import { ELEMENTOS, ELEMENTOS_LAB_EXTRA, COL, mesmaLiga, codigoRetornoDaCorrida, temAnalise } from '../calculo.js?v=2.0.10';
+import { lerLaudoOuAvisar } from '../laudo.js?v=2.0.10';
+import { criarCertificadosAuto, codigoRetornoDoCert, COL_CERTS } from '../../certificados/auto.js?v=2.0.10';
+import { S, C, ED, ligaDe, semMeta, ent, entNum, optLigas, fmtComp, url, iniciarTela, aoMudarDados } from '../base_liga.js?v=2.0.10';
 
 const f = filtroDaTela('retornos', { chip: 'saldo', liga: '', q: '' });
 iniciarTela({ tela: 'retornos', trilha: ['Cálculo de Liga', 'Retornos'], desenhar });
@@ -74,8 +74,28 @@ function desenhar() {
   atualizar();
 }
 
+// PDF do laboratório guardado com o retorno: banco.salvarArquivo(r.laudo.chave) — eng_arquivos/laudo_…
+async function abrirLaudo(laudo) {
+  // a janela abre já no clique, senão o navegador bloqueia como "pop-up"
+  const w = window.open('', '_blank');
+  if (w) w.document.write('<p style="font:14px Arial;padding:20px">Abrindo o PDF do laboratório…</p>');
+  try {
+    const blob = laudo.arquivo || await banco.lerArquivo(laudo.chave);
+    if (!blob) throw new Error('arquivo não encontrado');
+    const u = URL.createObjectURL(new Blob([blob], { type: 'application/pdf' }));
+    if (w) w.location.href = u;
+    else { const a = document.createElement('a'); a.href = u; a.download = laudo.nome || 'laudo.pdf'; document.body.appendChild(a); a.click(); a.remove(); }
+    setTimeout(() => URL.revokeObjectURL(u), 60000);
+  } catch (e) {
+    if (w) w.close();
+    aviso('Não consegui abrir o PDF: ' + e.message, 'erro');
+  }
+}
+
 function editarRetorno(r) {
   const novo = !r;
+  let pdfNovo = null;            // PDF lido nesta janela: só é guardado ao Salvar
+  let laudo = r && r.laudo ? { ...r.laudo } : null;   // o que vai gravado no retorno (null = sem PDF)
   r = r || { codigo: '', liga: '', analise: {}, kgVerificado: '', relatorio: '', obs: '' };
   const s = S.saldos.get(r.codigo) || { usos: [], usado: 0, saldo: 0, baixaPlanilha: 0 };
   const usado = !novo && s.usos.length > 0;
@@ -94,6 +114,7 @@ function editarRetorno(r) {
         <label class="btn peq pri so-ed" title="Lê o PDF do certificado de análise (Priner) e preenche a análise e o nº do relatório">${icone('subir')} Ler PDF do laboratório…<input type="file" id="arqLaudo" accept="application/pdf,.pdf" class="oculto"></label>
         <span class="mut" id="stLaudo" style="font-size:12.5px"></span>
         <span id="certsDoRet"></span>
+        <span id="pdfDoRet"></span>
       </div>
       <div class="tab-wrap"><table class="tab tab-comp"><thead><tr>${ELEMENTOS.map(e => `<th class="cen">${e}</th>`).join('')}</tr></thead>
         <tbody><tr>${ELEMENTOS.map(e => `<td>${entNum(`data-el="${e}"`, (r.analise || {})[e])}</td>`).join('')}</tr></tbody></table></div>
@@ -109,6 +130,7 @@ function editarRetorno(r) {
         if (usado) { aviso('Este retorno já foi usado em corridas; não dá para excluir.', 'erro'); return false; }
         if (!confirm('Excluir o retorno ' + r.codigo + '?')) return false;
         banco.apagar(COL.retornos, r.id);
+        if (r.laudo && r.laudo.chave) banco.apagarArquivo(r.laudo.chave).catch(e => console.warn('PDF do laboratório', e));
         aviso('Retorno excluído.');
       } }] : []),
       { texto: 'Cancelar' },
@@ -121,9 +143,16 @@ function editarRetorno(r) {
         el.querySelectorAll('[data-el]').forEach(i => { const v = num(i.value); if (v != null) analise[i.dataset.el] = v; });
         const dados = { ...semMeta(r), codigo, liga: el.querySelector('#rLiga').value, relatorio: el.querySelector('#rRel').value.trim(),
           kgVerificado: num(el.querySelector('#rKg').value) || 0, analise, obs: el.querySelector('#rObs').value, origem: r.origem || 'sistema' };
+        if (laudo) dados.laudo = { chave: laudo.chave, nome: laudo.nome, tamanho: laudo.tamanho, em: laudo.em }; else delete dados.laudo;
         if (!novo && id !== r.id) banco.apagar(COL.retornos, r.id);
         banco.salvar(COL.retornos, id, dados);
         aviso('Retorno ' + codigo + ' salvo.');
+        // o PDF do laboratório vai em seguida (pode levar alguns segundos); o antigo só é apagado depois
+        const chaveAntiga = r.laudo && r.laudo.chave;
+        if (pdfNovo && laudo) banco.salvarArquivo(laudo.chave, pdfNovo)
+          .then(() => { if (chaveAntiga && chaveAntiga !== laudo.chave) return banco.apagarArquivo(chaveAntiga); })
+          .catch(e => aviso('O retorno foi salvo, mas o PDF do laboratório não: ' + e.message + '. Leia o PDF de novo.', 'erro'));
+        else if (!laudo && chaveAntiga) banco.apagarArquivo(chaveAntiga).catch(e => console.warn('PDF do laboratório', e));
         // retorno com análise ganha o seu certificado (certificados/auto.js)
         if (temAnalise(analise) && podeEditar('certificados')) banco.lerColecao(COL_CERTS)
           .then(certs => criarCertificadosAuto({ retornos: [{ ...dados, id }], certs, corridas: S.corridas, ligas: S.ligas }, banco))
@@ -138,6 +167,17 @@ function editarRetorno(r) {
         const box = el.querySelector('#certsDoRet');
         if (box && ligados.length) box.innerHTML = `<span class="mut" style="font-size:12.5px">A análise também vai para:</span> ` + ligados.map(c => `<a class="pilula lar" href="${endereco('certificados/certificado', { id: c.id })}">${icone('certificado')} ${esc(c.aba || c.corrida || 'certificado')}</a>`).join(' ');
       }).catch(e => console.warn('certificados', e));
+      // PDF do laboratório anexado: abre ao clicar; o × tira do retorno (vale ao Salvar)
+      const pintarPdf = () => {
+        el.querySelector('#pdfDoRet').innerHTML = !laudo ? '' :
+          `<span class="mut" style="font-size:12.5px">PDF:</span> <a class="pilula" href="#" id="abrirPdf" title="Abrir o PDF do laboratório${laudo.nome ? ' (' + esc(laudo.nome) + ')' : ''}">${icone('documento')} ${esc(laudo.nome || 'PDF do laboratório')}</a>`
+          + (ED ? ` <button type="button" class="btn peq so-ed" id="tirarPdf" title="Tirar o PDF deste retorno (vale ao Salvar)">×</button>` : '');
+        const a = el.querySelector('#abrirPdf');
+        if (a) a.onclick = ev => { ev.preventDefault(); abrirLaudo(pdfNovo ? { ...laudo, arquivo: pdfNovo } : laudo); };
+        const t = el.querySelector('#tirarPdf');
+        if (t) t.onclick = () => { laudo = null; pdfNovo = null; pintarPdf(); };
+      };
+      pintarPdf();
       el.querySelector('#arqLaudo').onchange = async e => {
         const f = e.target.files[0]; e.target.value = '';
         if (!f) return;
@@ -156,6 +196,9 @@ function editarRetorno(r) {
         }
         el.querySelectorAll('[data-el]').forEach(i => { const v = r2.analise[i.dataset.el]; if (v != null) i.value = String(v).replace('.', ','); });
         el.querySelector('#rRel').value = r2.relatorio || '';   // nunca fica o nº de outro laudo
+        pdfNovo = f;
+        laudo = { chave: 'laudo_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), nome: f.name || 'laudo.pdf', tamanho: f.size, em: new Date().toISOString() };
+        pintarPdf();
         st.innerHTML = `<span class="txt-az">Lido: ${esc(f.name)}${r2.relatorio ? ' — relatório ' + esc(r2.relatorio) : ''}.</span>${r2.relatorio ? '' : ' <span class="txt-amar">Não achei o nº do relatório no PDF: digite no campo.</span>'} Confira e clique em <b>Salvar</b>.`;
       };
     },

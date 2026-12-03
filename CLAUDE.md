@@ -26,14 +26,18 @@ em português. Visão geral e passo a passo de instalação: `LEIA-ME.md`.
 
 ## Versão (cache do navegador)
 - **Um número só** para tudo: `VERSAO` em `comum/casca.js` = o `?v=` de **todos** os `import`, `<script>` e `<link>`
-  (hoje 2.0.9). Ao mudar qualquer .js/.css, suba a versão em todos de uma vez
+  (hoje 2.0.10). Ao mudar qualquer .js/.css, suba a versão em todos de uma vez
   (`sed -i -E "s/\?v=[0-9]+\.[0-9]+\.[0-9]+/?v=X.Y.Z/g"` nos .js/.html), para o navegador não misturar arquivos novos com
   antigos do cache (e `casca.js`/`banco.js` não virarem duas cópias, o que quebra o acesso carregado).
 
 ## Cálculo de Liga (`calculo_liga/`)
 - `calculo.js`: contas sem tela (carga, composição estimada, saldos dos retornos). `base_liga.js`: dados e ajudantes.
 - Telas: `corridas/`, `ficha_corrida/` (ficha + boletim impresso `htmlBoletim` + `retornoAutomatico()`), `amostras_dia/`,
-  `retornos/`, `ligas_normas/`, `sucatas_ferroligas/`. Configurações do módulo: `sistema/configuracoes/` (usa `base_liga.js`).
+  `retornos/`, `consumo/`, `ligas_normas/`, `sucatas_ferroligas/`.
+- **Consumo de materiais** (`consumo/`, pedido do usuário, 2026-12-03; permissão = `corridas`, item `consumo` no menu): soma
+  por semana (segunda a domingo, nº ISO), mês ou ano o retorno (Solicitado; a recarga não entra), cada sucata e cada ferroliga
+  (`corrida.materiais`), entrada manual e carga total. Filtros: ano, liga, incluir corridas da planilha. Só mostra colunas
+  de material usado; clique na linha abre as corridas do período; "Copiar para o Excel" (texto com tabulação). Configurações do módulo: `sistema/configuracoes/` (usa `base_liga.js`).
 
 ### Regra da recarga do retorno
 Cada item de `corrida.retornos` é `{ codigo, kg, recarga }`:
@@ -63,7 +67,9 @@ Cada item de `corrida.retornos` é `{ codigo, kg, recarga }`:
   tabela "Composição / Resultado" (valor → símbolo de x mais próximo), nº do certificado (pela posição: logo abaixo de
   "Certificate Nr.", qualquer formato; no retorno, PDF sem nº **limpa** o campo), emissão, "CORRIDA 34 - 227".
 - Confere a corrida do PDF com o código do retorno / a corrida do certificado (pergunta se não bater). Não salva
-  sozinho nem guarda o PDF.
+  sozinho. **No retorno, o PDF fica anexado** (pedido do usuário, 2026-12-03): ao Salvar vai para
+  `banco.salvarArquivo(retorno.laudo.chave)` (`laudo_…` em `eng_arquivos`; `retorno.laudo = {chave, nome, tamanho, em}`) e aparece
+  como pílula "PDF:" ao lado de "A análise também vai para" (clique abre; × tira). Ler outro PDF troca o anexo. No certificado não guarda.
 - PDF escaneado (sem texto) não funciona: avisa para digitar à mão.
 
 ### Boletim impresso (Ctrl+P / "Imprimir boletim")
@@ -241,6 +247,9 @@ Perguntar ao usuário antes de enviar qualquer coisa para o GitHub.
 - `firestore.rules`: `ve([telas])` para ler, `edita(tela)` para gravar, lendo `eng_acessos/<e-mail>`. Quem grava em cada
   coleção: ver os comentários do arquivo (ex.: corrida grava o retorno e `eng_config/liga`; certificado só marca
   `certificadoAuto` no retorno). Mudou o arquivo → o usuário tem que colar no Firebase e publicar.
+- **Robô do app comercial de pedidos** (`integracao@prometals.co`, 2026-12-03; ponte numa Edge Function do Supabase, senha nos segredos de lá): conta só do
+  Firebase Authentication, **sem** doc em `eng_acessos`; as duas regras lhe dão só **leitura** de `eng_modelos`
+  (no `firestore_todos.rules`, `cadastrado()` exclui o robô: mesmo cadastrado na tela, não grava).
 - `banco.criarLogin()` cria o login de outra pessoa numa 2ª instância do Firebase (não derruba a sessão do admin).
 - Teste no modo local como outra pessoa: `localStorage.setItem('pmt_simular', '<email>')` + o doc em `pmt_local:eng_acessos`.
 - `casca.js` e `banco.js` são importados com `?v=` (todos com a **mesma** versão — ver "Versão" no começo —, senão viram duas cópias
