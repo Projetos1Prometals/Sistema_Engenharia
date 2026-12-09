@@ -15,22 +15,44 @@
 //  As do PCP entram pela colagem da tabela do PCP (pcp.js); as internas (layout,
 //  melhorias…) são criadas aqui. "O que foi feito" (andamentos sem auto) vai para o relatório.
 // =====================================================================
-import * as banco from '../comum/banco.js?v=2.1.1';
-import { montar, aviso, janela, esc, fmtData, hoje, podeEditar, podeVer, semAcesso, endereco, modoLeitura } from '../comum/casca.js?v=2.1.1';
+import * as banco from '../comum/banco.js?v=2.1.2';
+import { montar, aviso, janela, esc, fmtData, hoje, podeEditar, podeVer, semAcesso, endereco, modoLeitura } from '../comum/casca.js?v=2.1.2';
 
 export const COL = { demandas: 'eng_demandas', semanas: 'eng_demandas_semanas' };
 export const TELA = 'demandas';
 
-// Colunas do quadro, na ordem
+// Status (aparece no cartão; a concluída sai das colunas e fica só no status)
 export const STATUS = [
-  { id: 'a_fazer', nome: 'A fazer' },
-  { id: 'planejado', nome: 'Planejado' },
-  { id: 'andamento', nome: 'Em andamento' },
-  { id: 'concluido', nome: 'Concluído' },
+  { id: 'a_fazer', nome: 'A fazer', cls: 'neutro' },
+  { id: 'andamento', nome: 'Em andamento', cls: 'info' },
+  { id: 'concluido', nome: 'Concluído', cls: 'ok' },
 ];
-// status de versões anteriores ('aguardando') caem em Em andamento
-export const colunaDe = d => (STATUS.some(s => s.id === d.status) ? d.status : d.status === 'aguardando' ? 'andamento' : 'a_fazer');
-export const nomeStatus = id => (STATUS.find(s => s.id === id) || { nome: id === 'aguardando' ? 'Aguardando' : 'A fazer' }).nome;
+// status de versões anteriores: 'planejado' → A fazer, 'aguardando' → Em andamento
+export const statusDe = d => (STATUS.some(s => s.id === d.status) ? d.status : d.status === 'aguardando' ? 'andamento' : 'a_fazer');
+export const nomeStatus = id => (STATUS.find(s => s.id === id) || { nome: id === 'aguardando' ? 'Aguardando' : id === 'planejado' ? 'Planejado' : 'A fazer' }).nome;
+export const tagStatus = d => { const s = STATUS.find(x => x.id === statusDe(d)); return `<span class="tag ${s.cls}">${s.nome}</span>`; };
+
+// Colunas do quadro = para quando. d.semana = id da semana escolhida ('2026-W50'); sem = sem data prevista.
+// Semana que já passou e não foi concluída fica em "Esta semana" (veio da semana passada);
+// "Semana que vem" vira "Esta semana" sozinha quando a semana vira.
+export const QUANDO = [
+  { id: 'sem', nome: 'Demandas', dica: 'Tudo o que temos para fazer, sem data prevista' },
+  { id: 'esta', nome: 'Esta semana' },
+  { id: 'proxima', nome: 'Semana que vem' },
+];
+export const nomeQuando = id => ({ sem: 'Sem data prevista', esta: 'Esta semana', proxima: 'Semana que vem' })[id];
+export function quandoDe(d) {
+  if (!d.semana) return 'sem';
+  return d.semana <= semanaDe().id ? 'esta' : 'proxima';
+}
+export const atrasadaDe = d => !!d.semana && d.semana < semanaDe().id && statusDe(d) !== 'concluido';
+// grava o "para quando" (id da semana certa)
+export function aplicarQuando(d, q) {
+  if (q === 'sem') delete d.semana;
+  else if (q === 'esta') d.semana = semanaDe().id;
+  else d.semana = semanaDe(somarDias(semanaDe().ini, 7)).id;
+  return d;
+}
 
 export const S = { demandas: [], semanas: [], chegou: {} };
 export let C = null;
@@ -114,12 +136,13 @@ export function gravar(d) {
 export const clone = o => JSON.parse(JSON.stringify(o));
 
 // ---------------------------------------------------------------------
-// Janela da demanda: os dados do PCP (só ver), status, observação e o que foi feito.
-// Interna: só "O que é" a mais. novaStatus = coluna onde o "+" foi clicado.
+// Janela da demanda: os dados do PCP (só ver), para quando, status, observação e o que foi feito.
+// Interna: "Demanda" (o texto) a mais. novaQuando = coluna onde o "+" foi clicado.
 // ---------------------------------------------------------------------
-export function abrirDemanda(existente, novaStatus = 'a_fazer') {
-  const d = existente ? clone(existente) : { id: uid(), origem: 'interna', titulo: '', status: novaStatus, observacao: '', andamentos: [], criadoEm: hoje() };
-  const statusOriginal = existente ? existente.status : null;
+export function abrirDemanda(existente, novaQuando = 'sem') {
+  const d = existente ? clone(existente) : { id: uid(), origem: 'interna', titulo: '', status: 'a_fazer', observacao: '', andamentos: [], criadoEm: hoje() };
+  if (!existente) aplicarQuando(d, novaQuando);
+  const statusOriginal = existente ? statusDe(existente) : null;
   const andamentos = (d.andamentos || []).slice();
   const pcp = d.origem === 'pcp' && d.pcp;
   const c = camposPcp(d);
@@ -127,18 +150,20 @@ export function abrirDemanda(existente, novaStatus = 'a_fazer') {
     .sort((x, y) => String(y.a.data).localeCompare(String(x.a.data)) || y.i - x.i)
     .map(({ a, i }) => `<li><b>${esc(dm(a.data))}</b> <span>${esc(a.texto)}</span>${ED ? `<button class="botao-ic peq" data-tirar="${i}" title="Tirar">×</button>` : ''}</li>`).join('')
     || '<li class="mut">Nada registrado ainda.</li>';
-  const col = colunaDe(d);
+  const q = quandoDe(d), st = statusDe(d);
   janela({
     titulo: existente ? tituloDe(d) : 'Nova demanda', soLeitura: !ED,
     html: `
       ${pcp ? `<table class="dem-pcp-tab"><tr><th>OP</th><th>Pedido</th><th>Cliente</th><th>Código</th><th>Qtd</th><th>Liga</th></tr>
           <tr><td>${esc(c.op || '-')}</td><td>${esc(c.pedido)}</td><td>${esc(c.cliente)}</td><td>${esc(c.codigo)}</td><td>${esc(c.qtd)}</td><td>${esc(c.liga)}</td></tr></table>
           ${d.foraDoPcp ? '<p class="mut" style="margin:6px 0 0">Esta demanda não está mais na lista do PCP.</p>' : ''}`
-        : `<label class="campo">O que é<input class="ent" id="dTitulo" value="${esc(d.titulo || '')}" placeholder="Ex.: Layout novo da moldagem"></label>`}
+        : `<label class="campo">Demanda<input class="ent" id="dTitulo" value="${esc(d.titulo || '')}" placeholder="Ex.: Layout novo da moldagem"></label>`}
       <div class="dem-linha">
-        <label class="campo">Status<select class="ent" id="dStatus">${STATUS.map(s => `<option value="${s.id}" ${col === s.id ? 'selected' : ''}>${s.nome}</option>`).join('')}</select></label>
-        <label class="campo" style="flex:1">Observação<input class="ent" id="dObs" value="${esc(d.observacao || '')}" placeholder="Ex.: aguardando desenho do cliente"></label>
+        <label class="campo">Para quando<select class="ent" id="dQuando">${QUANDO.map(x => `<option value="${x.id}" ${q === x.id ? 'selected' : ''}>${nomeQuando(x.id)}</option>`).join('')}</select></label>
+        <label class="campo">Status<select class="ent" id="dStatus">${STATUS.map(s => `<option value="${s.id}" ${st === s.id ? 'selected' : ''}>${s.nome}</option>`).join('')}</select></label>
       </div>
+      ${atrasadaDe(d) ? '<p class="dem-veio">Veio da semana passada (não foi concluída).</p>' : ''}
+      <label class="campo" style="margin-top:12px">Observação<input class="ent" id="dObs" value="${esc(d.observacao || '')}" placeholder="Ex.: aguardando desenho do cliente"></label>
       <div class="dem-and">
         <div class="h">O que foi feito</div>
         ${ED ? `<div class="dem-and-novo"><input class="ent" id="aTexto" placeholder="Ex.: desenho da caixa de macho pronto"><button class="btn" id="aAdd">Registrar</button></div>` : ''}
@@ -168,14 +193,16 @@ export function abrirDemanda(existente, novaStatus = 'a_fazer') {
       { texto: 'Cancelar' },
       { texto: 'Salvar', cls: 'pri', acao: el => {
         const tit = el.querySelector('#dTitulo');
-        if (tit) { d.titulo = tit.value.trim(); if (!d.titulo) { aviso('Escreva o que é a demanda.', 'erro'); tit.focus(); return false; } }
+        if (tit) { d.titulo = tit.value.trim(); if (!d.titulo) { aviso('Escreva a demanda.', 'erro'); tit.focus(); return false; } }
         const pend = el.querySelector('#aTexto');
         if (pend && pend.value.trim()) andamentos.push({ data: hoje(), texto: pend.value.trim(), por: quem() });
         d.observacao = el.querySelector('#dObs').value.trim();
         d.andamentos = andamentos;
         delete d.planejadaPara; delete d.prazo;
+        const nq = el.querySelector('#dQuando').value;
+        if (nq !== q) aplicarQuando(d, nq);           // mesma coluna: não mexe (a que veio da semana passada continua marcada)
         const novo = el.querySelector('#dStatus').value;
-        if (existente) { d.status = statusOriginal; if (colunaDe(existente) !== novo) aplicarStatus(d, novo); }
+        if (existente) { d.status = statusOriginal; if (statusOriginal !== novo) aplicarStatus(d, novo); }
         else { d.status = novo; if (novo === 'concluido') d.concluidoEm = hoje(); }
         gravar(d);
         aviso(existente ? 'Demanda salva.' : 'Demanda criada.');

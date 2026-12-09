@@ -10,8 +10,8 @@
 //  Chave de cada linha = pedido + código + descrição (+ nº da repetição: o PCP pode ter duas
 //  linhas iguais, ex.: pedido 552 com dois "DESENVOLVIMENTO").
 // =====================================================================
-import { hoje } from '../comum/casca.js?v=2.1.1';
-import { norm } from './base_demandas.js?v=2.1.1';
+import { hoje } from '../comum/casca.js?v=2.1.2';
+import { norm } from './base_demandas.js?v=2.1.2';
 
 // Com a coluna Prazo (tela do PCP): as outras são achadas pela posição dela (a última célula só
 // "dd/mm"), não contando da esquerda — a caixinha, o "—" da OP e a seleção começada no meio mudam a contagem.
@@ -86,8 +86,8 @@ export function juntarComPcp(linhas, demandas, { listaCompleta = true, col }) {
   }
   return { novas, atualizadas, sairam, removidas, ops };
 }
-// Demanda do PCP que ninguém mexeu: ainda em A fazer, sem observação nem "o que foi feito"
-const intocada = d => (d.status || 'a_fazer') === 'a_fazer' && !d.titulo && !d.observacao && !(d.andamentos || []).some(a => !a.auto);
+// Demanda do PCP que ninguém mexeu: A fazer, sem semana marcada, observação nem "o que foi feito"
+const intocada = d => (d.status || 'a_fazer') === 'a_fazer' && !d.semana && !d.titulo && !d.observacao && !(d.andamentos || []).some(a => !a.auto);
 
 // Para quando a API do PCP existir: devolve as mesmas linhas de lerColagem().
 export async function lerDaApi() {
