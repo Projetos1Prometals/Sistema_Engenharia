@@ -26,7 +26,7 @@ em português. Visão geral e passo a passo de instalação: `LEIA-ME.md`.
 
 ## Versão (cache do navegador)
 - **Um número só** para tudo: `VERSAO` em `comum/casca.js` = o `?v=` de **todos** os `import`, `<script>` e `<link>`
-  (hoje 2.1.5). Ao mudar qualquer .js/.css, suba a versão em todos de uma vez
+  (hoje 2.1.6). Ao mudar qualquer .js/.css, suba a versão em todos de uma vez
   (`sed -i -E "s/\?v=[0-9]+\.[0-9]+\.[0-9]+/?v=X.Y.Z/g"` nos .js/.html), para o navegador não misturar arquivos novos com
   antigos do cache (e `casca.js`/`banco.js` não virarem duas cópias, o que quebra o acesso carregado).
 
@@ -209,6 +209,9 @@ fundo branco, bordas pretas finas, cabeçalhos cinza.
   vai para folhas de continuação (cabeçalho, identificação, itens, assinatura, rodapé). "Página" vira "1 de N"
   quando o campo está no formato "N de N". A assinatura é a imagem de `eng_config/certificado` e sai em todas as folhas.
 - Editado direto na folha (contenteditable) e **salva sozinho** ~0,7 s depois de parar de digitar.
+- **OPs Itens** num padrão só (pedido do usuário, 2026-12-09): `padraoOps()` em `base_certificados.js` → "3583 / 3585" (só se o texto
+  for números e separadores; repetidas saem). Na folha e no "Novo certificado": digita a OP e **Enter** põe " / " para a próxima;
+  Enter sem OP vai para o campo seguinte; colar uma coluna do Excel entra no padrão. A lista mostra no padrão.
 - Ligação com o Cálculo de Liga: `corridaId`. Novo certificado a partir da corrida traz corrida ("ref-anual"),
   material (liga), OP da liga e a **análise do laboratório** (ou do retorno gerado). A conferência usa as
   faixas de "Ligas e normas" (`eng_ligas`) — o app antigo tinha uma lista própria, que não é importada.

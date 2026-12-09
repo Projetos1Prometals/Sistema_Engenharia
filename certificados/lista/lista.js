@@ -3,15 +3,15 @@
 //  Busca pela OP (em qual corrida ela está), corrida, material, cliente…
 //  ?novo=<id da corrida> abre a janela "Novo certificado" já com a corrida.
 // =====================================================================
-import * as banco from '../../comum/banco.js?v=2.1.5';
-import { aviso, janela, esc, icone, parametro, filtroDaTela, ir } from '../../comum/casca.js?v=2.1.5';
-import { numeroCorrida } from '../../calculo_liga/calculo.js?v=2.1.5';
-import { criarCertificadosDe, retornosSemCertificado } from '../auto.js?v=2.1.5';
-import { FIXED, DEF, clone, hojeBR, abaFrom, setQuimica, SEC_AFTER_Q, shiftNum } from '../folha_certificado.js?v=2.1.5';
+import * as banco from '../../comum/banco.js?v=2.1.6';
+import { aviso, janela, esc, icone, parametro, filtroDaTela, ir } from '../../comum/casca.js?v=2.1.6';
+import { numeroCorrida } from '../../calculo_liga/calculo.js?v=2.1.6';
+import { criarCertificadosDe, retornosSemCertificado } from '../auto.js?v=2.1.6';
+import { FIXED, DEF, clone, hojeBR, abaFrom, setQuimica, SEC_AFTER_Q, shiftNum } from '../folha_certificado.js?v=2.1.6';
 import {
   S, C, ED, url, iniciarTela, aoMudarDados, norm, opTokens, primeiraLinha, uid, nextOrdem, maisRecente, corridaDe, nomeCorrida, descCorrida,
-  analiseDaCorrida, quimicaDe, gravar, abrir, imprimir,
-} from '../base_certificados.js?v=2.1.5';
+  analiseDaCorrida, quimicaDe, gravar, abrir, imprimir, padraoOps, enterNasOps,
+} from '../base_certificados.js?v=2.1.6';
 
 const busca = filtroDaTela('certificados', { q: '' });
 busca.sel = new Set();
@@ -132,7 +132,7 @@ function paginaLista() {
       ${mostrar.map(({ r, hit }) => { const certs = primeiraLinha(r.certNo); const cor = corridaDe(r.corridaId); return `<tr class="clic ${hit ? 'hit' : ''}" data-id="${esc(r.id)}">
         <td class="ck"><input type="checkbox" data-ck="${esc(r.id)}" ${busca.sel.has(r.id) ? 'checked' : ''}></td>
         <td><b>${esc(r.aba || r.corrida)}</b>${r.mostrarQuimica === false ? '<div class="mut" style="font-size:11px">sem análise química</div>' : ''}${cor ? `<div class="mut" style="font-size:11px">${icone('chama')} corrida ${esc(numeroCorrida(cor))}</div>` : ''}</td>
-        <td class="ops">${esc(r.opsItens)}</td><td>${esc(r.material)}</td><td class="num"><b>${esc(r.opLiga)}</b></td>
+        <td class="ops">${esc(padraoOps(r.opsItens))}</td><td>${esc(r.material)}</td><td class="num"><b>${esc(r.opLiga)}</b></td>
         <td class="cli">${esc(r.cliente)}</td><td class="num">${esc(certs[0] || '')}${certs.length > 1 ? ` <small class="mut">+${certs.length - 1}</small>` : ''}</td>
         <td class="num">${esc(r.dataEmissao)}</td>
         <td><button class="botao-ic" data-imprimir="${esc(r.id)}" title="Imprimir / PDF">${icone('impressora')}</button></td></tr>`; }).join('')}
@@ -172,13 +172,28 @@ function novoCertificado(corridaId) {
         <label class="campo">Corrida / lote *<input class="ent" id="nCor" placeholder="ex.: 33-229" autocomplete="off"></label>
         <label class="campo">Material<input class="ent" id="nMat" list="dlMat" autocomplete="off"><datalist id="dlMat">${S.ligas.map(l => `<option value="${esc(l.nome)}">`).join('')}</datalist></label>
         <label class="campo">OP da liga<input class="ent" id="nOpL" autocomplete="off"></label>
-        <label class="campo">OPs / Itens<input class="ent" id="nOps" autocomplete="off" placeholder="3305 - 3306 - 3307"></label>
+        <label class="campo">OPs / Itens<input class="ent" id="nOps" autocomplete="off" placeholder="digite a OP e Enter" title="Digite uma OP e aperte Enter para a próxima"></label>
       </div>
       <label class="campo" style="margin-top:12px">Copiar cliente, pedido e produtos de
         <select class="ent" id="nBase"><option value="">— Em branco —</option>${bases.map(c => `<option value="${esc(c.id)}">${esc(c.aba || c.corrida)}${c.cliente ? ' · ' + esc(String(c.cliente).slice(0, 40)) : ''}</option>`).join('')}</select>
         <small class="mut">Nº do certificado e NF-e começam em branco. Datas = hoje. Os textos fixos (fabricante, declaração, aprovador…) vêm do último certificado.</small></label>
       <label class="opcao" style="margin-top:12px"><input type="checkbox" id="nQuim" checked> Incluir análise química no certificado</label>`,
     aoAbrir: el => {
+      // OPs / Itens: digita a OP e Enter → separador para a próxima; sair do campo põe no padrão
+      const nOps = el.querySelector('#nOps');
+      nOps.addEventListener('keydown', e => {
+        if (e.key !== 'Enter') return;
+        e.preventDefault();
+        const r = enterNasOps(nOps.value);
+        nOps.value = r.texto;
+      });
+      nOps.addEventListener('blur', () => { nOps.value = padraoOps(nOps.value); });
+      nOps.addEventListener('paste', e => {
+        const t = e.clipboardData.getData('text') || '';
+        if (!/\n/.test(t.trim())) return;
+        e.preventDefault();
+        nOps.value = padraoOps([nOps.value, ...t.split(/\r?\n/)].join(' / '));
+      });
       const sel = el.querySelector('#nCorr');
       const pintar = () => {
         const f = norm(el.querySelector('#nBusca').value).trim();
@@ -214,7 +229,7 @@ function novoCertificado(corridaId) {
       if (!c.produtos.length) c.produtos = [{ titulo: '', linhas: ['Item: ', 'Quantidade(s): '] }];
       const a = analiseDaCorrida(cor);
       Object.assign(c, {
-        id: uid(), ordem: nextOrdem(), corrida: corTxt, aba: abaFrom(corTxt), abaAuto: true, material: v('#nMat'), opLiga: v('#nOpL'), opsItens: v('#nOps'),
+        id: uid(), ordem: nextOrdem(), corrida: corTxt, aba: abaFrom(corTxt), abaAuto: true, material: v('#nMat'), opLiga: v('#nOpL'), opsItens: padraoOps(v('#nOps')),
         dataEmissao: hojeBR(), dataAprovacao: hojeBR(), quimica: a ? quimicaDe(a.valores) : {}, corridaId: cor ? cor.id : '',
       });
       if (!el.querySelector('#nQuim').checked) setQuimica(c, false);

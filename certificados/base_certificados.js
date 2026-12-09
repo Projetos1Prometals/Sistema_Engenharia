@@ -8,13 +8,13 @@
 //  (corrida, material, OP da liga e análise do laboratório já preenchidos)
 //  e a conferência usa as normas de "Ligas e normas".
 // =====================================================================
-import * as banco from '../comum/banco.js?v=2.1.5';
-import { montar, aviso, esc, fmtData, podeEditar, podeVer, semAcesso, endereco, ir } from '../comum/casca.js?v=2.1.5';
-import { COL as COL_LIGA, acharLiga, numeroCorrida, temAnalise, ELEMENTOS, ELEMENTOS_LAB_EXTRA } from '../calculo_liga/calculo.js?v=2.1.5';
-import { criarCertificadosAuto, codigoRetornoDoCert as codigoRetornoDoCertAuto } from './auto.js?v=2.1.5';
+import * as banco from '../comum/banco.js?v=2.1.6';
+import { montar, aviso, esc, fmtData, podeEditar, podeVer, semAcesso, endereco, ir } from '../comum/casca.js?v=2.1.6';
+import { COL as COL_LIGA, acharLiga, numeroCorrida, temAnalise, ELEMENTOS, ELEMENTOS_LAB_EXTRA } from '../calculo_liga/calculo.js?v=2.1.6';
+import { criarCertificadosAuto, codigoRetornoDoCert as codigoRetornoDoCertAuto } from './auto.js?v=2.1.6';
 import {
   QALL, clone, parseNum, upgradeCert, certHTML, unidadesProdutos, produtosParte, rotuloPagina, certContinuacao,
-} from './folha_certificado.js?v=2.1.5';
+} from './folha_certificado.js?v=2.1.6';
 
 export const COL = { certs: 'eng_certificados' };
 export const CFG_ID = 'certificado';                       // eng_config/certificado → { assinatura }
@@ -83,6 +83,22 @@ document.addEventListener('keydown', e => {
 // ---------------------------------------------------------------------
 export const norm = s => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 export const opTokens = s => String(s || '').split(/[^0-9A-Za-z]+/).filter(Boolean);
+// OPs dos itens num padrão só: "3590-3589", "3584 - 3586", "3583 / 3585" → "3590 / 3589". Só mexe se o texto
+// for só números e separadores (texto com palavras fica como está). Repetidas saem.
+export const SEP_OPS = ' / ';
+export function padraoOps(s) {
+  const t = String(s || '').trim();
+  if (!t || !/^[\d\s\-\/,;.|]+$/.test(t)) return t;
+  return [...new Set(t.match(/\d+/g) || [])].join(SEP_OPS);
+}
+// Campo de OPs: Enter põe a OP no padrão e o separador para digitar a próxima; Enter com a OP vazia = terminou (devolve false)
+export function enterNasOps(texto) {
+  const s = String(texto || '');
+  const p = padraoOps(s);
+  const soNumeros = /^[\d\s\-\/,;.|]*$/.test(s);
+  if (!soNumeros || !s.trim() || /[\s\-\/,;.|]$/.test(s)) return { texto: p, continuar: false };   // vazio, terminou ou tem texto
+  return { texto: p + SEP_OPS, continuar: true };
+}
 export const primeiraLinha = s => String(s || '').split('\n').map(x => x.trim()).filter(Boolean);
 export const fmtQ = v => (v == null || v === '' ? '' : String(v).replace('.', ','));
 export const uid = () => 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);

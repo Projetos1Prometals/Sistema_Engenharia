@@ -7,8 +7,8 @@
 //    O retorno guarda "certificadoAuto" para não criar de novo (nem se o
 //    certificado for excluído).
 // =====================================================================
-import { COL, acharLiga, temAnalise } from '../calculo_liga/calculo.js?v=2.1.5';
-import { DEF, FIXED, QALL, SEC_AFTER_Q, clone, hojeBR, abaFrom, shiftNum } from './folha_certificado.js?v=2.1.5';
+import { COL, acharLiga, temAnalise } from '../calculo_liga/calculo.js?v=2.1.6';
+import { DEF, FIXED, QALL, SEC_AFTER_Q, clone, hojeBR, abaFrom, shiftNum } from './folha_certificado.js?v=2.1.6';
 
 export const COL_CERTS = 'eng_certificados';
 const fmtQ = v => (v == null || v === '' ? '' : String(v).replace('.', ','));

@@ -3,16 +3,16 @@
 //  na folha (salva sozinho ~0,7 s depois de parar de digitar).
 //  ?id=<id do certificado>   (&focar=certNo põe o cursor no campo)
 // =====================================================================
-import * as banco from '../../comum/banco.js?v=2.1.5';
-import { definirTrilha, aviso, janela, esc, fmtData, icone, endereco, parametro, ir } from '../../comum/casca.js?v=2.1.5';
-import { acharLiga, numeroCorrida, temAnalise } from '../../calculo_liga/calculo.js?v=2.1.5';
-import { lerLaudoOuAvisar } from '../../calculo_liga/laudo.js?v=2.1.5';
-import { QALL, clone, abaFrom, setPath, fmtNum, parseNum, setQuimica, certHTML } from '../folha_certificado.js?v=2.1.5';
+import * as banco from '../../comum/banco.js?v=2.1.6';
+import { definirTrilha, aviso, janela, esc, fmtData, icone, endereco, parametro, ir } from '../../comum/casca.js?v=2.1.6';
+import { acharLiga, numeroCorrida, temAnalise } from '../../calculo_liga/calculo.js?v=2.1.6';
+import { lerLaudoOuAvisar } from '../../calculo_liga/laudo.js?v=2.1.6';
+import { QALL, clone, abaFrom, setPath, fmtNum, parseNum, setQuimica, certHTML } from '../folha_certificado.js?v=2.1.6';
 import {
   S, C, ED, COL, LOGO, assinatura, url, iniciarTela, aoMudarDados, norm, fmtQ, uid, nextOrdem, corridaDe, nomeCorrida, descCorrida,
   codigoRetornoDoCert, retornoDoCert, sincronizarQuimica, marcarManual, quimicaDe, conferir,
-  pendentes, agendarSalvar, salvarPendente, gravar, estadoSalvo, abrir, ESCALA_MIN, ALTURA_UTIL_PX, prepararImpressao, imprimir,
-} from '../base_certificados.js?v=2.1.5';
+  padraoOps, enterNasOps, pendentes, agendarSalvar, salvarPendente, gravar, estadoSalvo, abrir, ESCALA_MIN, ALTURA_UTIL_PX, prepararImpressao, imprimir,
+} from '../base_certificados.js?v=2.1.6';
 
 const ID = parametro('id');
 iniciarTela({
@@ -144,7 +144,10 @@ function paginaEditor(id, focar) {
       mexeu();
       if (f.startsWith('quimica.') || f === 'material') { clearTimeout(papel._t); papel._t = setTimeout(() => { marcarConferencia(); pintarLado(); }, 250); }
     });
+    // OPs dos itens: ao sair do campo, tudo no padrão "3583 / 3585"
+    const opsNoPadrao = el => { const t = lerTexto(el), p = padraoOps(t); if (p !== t) { el.textContent = p; setPath(cur, 'opsItens', p); mexeu(); } };
     papel.addEventListener('focusout', e => {
+      const ops = e.target.closest('[data-f="opsItens"]'); if (ops) { opsNoPadrao(ops); return; }
       const el = e.target.closest('[data-f^="quimica."]'); if (!el) return;
       const t = lerTexto(el), n = fmtNum(t);
       if (n !== t) { el.textContent = n; setPath(cur, el.dataset.f, n); mexeu(); marcarConferencia(); pintarLado(); }
@@ -153,6 +156,16 @@ function paginaEditor(id, focar) {
       const el = e.target.closest('[data-f]'); if (!el) return;
       const f = el.dataset.f;
       const pm = f.match(/^produtos\.(\d+)\.(?:titulo|linhas\.(\d+))$/);
+      // OPs dos itens: digita a OP e Enter → separador para a próxima; Enter de novo (sem OP) vai para o campo seguinte
+      if (f === 'opsItens' && e.key === 'Enter' && !e.altKey && !e.shiftKey && !e.ctrlKey) {
+        const r = enterNasOps(lerTexto(el));
+        if (r.continuar) {
+          e.preventDefault();
+          el.textContent = r.texto.replace(/ $/, ' '); setPath(cur, f, r.texto.trim().replace(/\s*\/$/, '')); mexeu(); fimDoTexto(el);
+          return;
+        }
+        opsNoPadrao(el);   // segue para o Enter normal (próximo campo)
+      }
       if (e.key === 'Enter') {
         e.preventDefault();
         if (e.altKey || e.shiftKey || e.ctrlKey) { document.execCommand('insertLineBreak'); return; }
@@ -191,6 +204,8 @@ function paginaEditor(id, focar) {
         } else document.execCommand('insertText', false, fmtNum(partes[0] || ''));
         return;
       }
+      // OPs: uma coluna do Excel (uma OP por linha) entra já no padrão
+      if (f === 'opsItens' && /\n/.test(text.trim())) { e.preventDefault(); document.execCommand('insertText', false, padraoOps(text.replace(/\s*\n\s*/g, ' / '))); return; }
       e.preventDefault(); document.execCommand('insertText', false, text);
     });
     papel.addEventListener('mousedown', e => { if (e.target.closest('[data-act]')) e.preventDefault(); });
