@@ -2,9 +2,9 @@
 //  comum/casca.js — barra lateral, topo, login obrigatório e ajudantes
 //  de tela (avisos, janelas, ícones, formatação) usados por todos os módulos.
 // =====================================================================
-import * as banco from './banco.js?v=2.0.10';
+import * as banco from './banco.js?v=2.1.0';
 
-export const VERSAO = '2.0.10';
+export const VERSAO = '2.1.0';
 
 // ---------- quem acessa o quê (tela Usuários e acessos) ----------
 // Cada usuário tem um documento em eng_acessos (id = e-mail em minúsculas):
@@ -27,6 +27,7 @@ export const TELAS = [
   { id: 'ruas', grupo: 'Almoxarifado modelos', nome: 'Ruas e importação', niveis: ['ver', 'editar'] },
   { id: 'modelosClientes', grupo: 'Modelos de clientes', nome: 'Modelos de clientes', niveis: ['ver', 'editar'], dica: 'Painel, modelos, devoluções, clientes, planilhas e configurações (todo o módulo)' },
   { id: 'certificados', grupo: 'Qualidade', nome: 'Certificados', niveis: ['ver', 'editar'] },
+  { id: 'demandas', grupo: 'Engenharia', nome: 'Demandas e relatório da semana', niveis: ['ver', 'editar'], dica: 'Demandas do PCP e internas, status, andamento e o relatório de sexta' },
   { id: 'instrucao', grupo: 'Processo', nome: 'Instrução de Processo (atalho)', niveis: ['ver', 'editar'], dica: 'Só o atalho no menu (Só ver e Editar dão o mesmo): o app fica no Supabase, com login próprio' },
   { id: 'config', grupo: 'Sistema', nome: 'Configurações', niveis: ['ver', 'editar'], dica: 'Forno, numeração, importação das planilhas e cópia de segurança' },
 ];
@@ -210,6 +211,11 @@ export function icone(nome, cls = '') {
 // pronto:false = módulo ainda não migrado (aparece com cadeado, como no PCP)
 const MENU = [
   { itens: [{ id: 'inicio', nome: 'Visão geral', ic: 'casa', href: 'index.html' }] },
+  // Pedido do usuário (2026-12-09): demandas do PCP + internas, e o relatório de sexta
+  { sec: 'Engenharia', itens: [
+    { id: 'demandas', nome: 'Demandas', ic: 'prancheta', href: 'demandas_engenharia/demandas/index.html' },
+    { id: 'relatorio', tela: 'demandas', nome: 'Relatório da semana', ic: 'documento', href: 'demandas_engenharia/relatorio_semanal/index.html' },
+  ] },
   { sec: 'Cálculo de Liga', itens: [
     { id: 'corridas', nome: 'Corridas', ic: 'chama', href: 'calculo_liga/corridas/index.html' },
     { id: 'amostras', nome: 'Amostras do dia', ic: 'tubo', href: 'calculo_liga/amostras_dia/index.html' },

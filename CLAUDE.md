@@ -5,7 +5,7 @@ Site estático (HTML + JS em módulos, sem build) publicado no GitHub Pages; dad
 em português. Visão geral e passo a passo de instalação: `LEIA-ME.md`.
 
 ## Estrutura (pedido do usuário, 2026-11-27): uma pasta por módulo, uma pasta por tela, nomes em snake_case
-- Módulo = pasta (as seções do menu): `calculo_liga/`, `almoxarifado_modelos/`, `modelos_prometals/`, `modelos_clientes/`,
+- Módulo = pasta (as seções do menu): `demandas_engenharia/`, `calculo_liga/`, `almoxarifado_modelos/`, `modelos_prometals/`, `modelos_clientes/`,
   `certificados/`, `sistema/`. Partes de todos: `comum/` (`casca.js`, `banco.js`, `tema.css`, `inicio.js`). Raiz: `index.html`
   (login + Visão geral), `404.html`, `config.js`.
 - **Cada tela é uma página própria**: `<módulo>/<tela>/` com `index.html`, `<tela>.css` e `<tela>.js` (ex.:
@@ -26,7 +26,7 @@ em português. Visão geral e passo a passo de instalação: `LEIA-ME.md`.
 
 ## Versão (cache do navegador)
 - **Um número só** para tudo: `VERSAO` em `comum/casca.js` = o `?v=` de **todos** os `import`, `<script>` e `<link>`
-  (hoje 2.0.10). Ao mudar qualquer .js/.css, suba a versão em todos de uma vez
+  (hoje 2.1.0). Ao mudar qualquer .js/.css, suba a versão em todos de uma vez
   (`sed -i -E "s/\?v=[0-9]+\.[0-9]+\.[0-9]+/?v=X.Y.Z/g"` nos .js/.html), para o navegador não misturar arquivos novos com
   antigos do cache (e `casca.js`/`banco.js` não virarem duas cópias, o que quebra o acesso carregado).
 
@@ -205,6 +205,25 @@ fundo branco, bordas pretas finas, cabeçalhos cinza.
   sozinho à corrida pelo texto "33-229" (refratário-anual, data mais próxima, até 120 dias).
 - Quem edita: tela `certificados` em Usuários e acessos.
 
+## Demandas da Engenharia (`demandas_engenharia/`) — pedido do usuário, 2026-12-09
+- Seção **Engenharia** no topo do menu: `demandas/` (quadro) e `relatorio_semanal/` (`?semana=2026-W50`). Permissão: tela `demandas`
+  (as duas). Coleções `eng_demandas` e `eng_demandas_semanas` (observações do relatório por semana, id = `2026-W50`).
+- Demanda: `origem` `'pcp'` (vem do PCP · Monitor, app de outra pessoa) ou `'interna'` (o que não vira pedido: layout da fábrica,
+  melhorias, apoio…). Status simples (escolha do usuário): `a_fazer`, `andamento`, `aguardando`, `concluido`. Mais: responsável,
+  previsão (da Engenharia), prazo (do PCP, não se edita), `progresso` % (opcional), `planejadaPara` (id da semana; caixinha
+  "Próx. semana"), observação e `andamentos: [{data, texto, auto}]` = o que foi feito em cada dia (trabalho feito em partes).
+  Trocar o status grava um andamento `auto` (`aplicarStatus()`); `concluidoEm` = data da conclusão.
+- **PCP** (`pcp.js`): por enquanto **colagem** da tabela do PCP (cartão Engenharia → selecionar → Ctrl+C → "Colar do PCP").
+  Lê com ou sem cabeçalho (colunas OP · Pedido · Cliente · Código · Descrição · Qtd · Liga · Prazo · Moldes · Peso · Processo),
+  só Processo = ENGENHARIA; prazo "23/12" sem ano = a data mais perto de hoje. Chave = pedido|código|descrição#nº da repetição
+  (o PCP tem linhas iguais); id `pcp-<chave>`. Recolar atualiza os dados do PCP e o prazo, mantém status/andamento; a que sumiu
+  da lista vira `foraDoPcp` ("saiu do PCP", não conclui sozinha). O usuário vai pedir a **API** do PCP: entra em `lerDaApi()`
+  (mesmas linhas de `lerColagem()`); a chave da API **não** pode ir no código (repositório público): guardar no navegador.
+- **Relatório da semana** (segunda a domingo, nº ISO): 1. o que foi feito (concluídas na semana + as que tiveram andamento
+  não automático na semana, com os itens), 2. aguardando, 3. planejamento da próxima semana (abertas, menos aguardando, com
+  "Próx. semana" marcada, previsão até o fim da semana seguinte ou prazo até lá), 4. observações. Imprimir (A4 branco) ou
+  "Copiar texto" (e-mail/WhatsApp).
+
 ## Instrução de Processo
 - Fica no **Supabase** (app separado); no menu é só um atalho externo (tela `instrucao`, só "ver", em Usuários e
   acessos: quem não tem não vê o atalho). Decisão do usuário, para sobrar espaço no Firebase. As pastas `INSTRUÇÃO DE PROCESSO/` e `certificado-analise-main/` são cópias dos
@@ -228,7 +247,7 @@ Perguntar ao usuário antes de enviar qualquer coisa para o GitHub.
 - Pedido do usuário: controlar por **tela** quem vê e quem edita. Coleção `eng_acessos`, id = e-mail em minúsculas:
   `{ email, nome, telas: { corridas: 'editar', retornos: 'ver', … } }` (tela fora da lista = sem acesso).
 - Telas = `TELAS` em `casca.js` (corridas, amostras, retornos, ligas, materiais, mapa, modelos, manutencao, comercial, ruas,
-  modelosClientes, certificados, instrucao, config); `niveis`: todas aceitam Sem acesso / Só ver / Editar (pedido do usuário, 2026-11-27).
+  modelosClientes, certificados, demandas, instrucao, config); `niveis`: todas aceitam Sem acesso / Só ver / Editar (pedido do usuário, 2026-11-27).
   Prateleiras: Editar = pôr modelo numa vaga (regra `edita('mapa')` só muda posicao/historico); Lista comercial, Instrução e
   Manutenção: a opção existe, mas Só ver e Editar dão o mesmo onde não há o que gravar (Manutenção: Editar = "Pode registrar").
 - Menu (`MENU` em `casca.js`): item com `filhos` = um módulo (Almoxarifado Prometals, Modelos de clientes); os filhos só

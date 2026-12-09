@@ -24,7 +24,7 @@
 (function () {
   var partes = location.pathname.split('/');
   var PASTAS = ['liga', 'modelos', 'modelos-clientes', 'usuarios', 'calculo_liga', 'almoxarifado_modelos',
-    'modelos_prometals', 'modelos_clientes', 'certificados', 'sistema'];
+    'modelos_prometals', 'modelos_clientes', 'certificados', 'sistema', 'demandas_engenharia'];
   var i = -1;
   for (var k = 0; k < partes.length; k++) if (PASTAS.indexOf(partes[k]) >= 0) { i = k; break; }
   var base = (i >= 0 ? partes.slice(0, i) : partes.slice(0, 2)).join('/') + '/';
@@ -67,7 +67,7 @@
   else if (!partes[i + 1] || partes[i + 1] === 'index.html') {
     destino = ({ calculo_liga: 'calculo_liga/corridas/', almoxarifado_modelos: 'almoxarifado_modelos/prateleiras/',
       modelos_prometals: 'modelos_prometals/lista_comercial/', modelos_clientes: 'modelos_clientes/painel/',
-      sistema: 'sistema/configuracoes/' })[pasta] || null;
+      sistema: 'sistema/configuracoes/', demandas_engenharia: 'demandas_engenharia/demandas/' })[pasta] || null;
   }
 
   if (destino) {

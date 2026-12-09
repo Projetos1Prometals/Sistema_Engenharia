@@ -1,0 +1,15 @@
+/* demandas_engenharia/demandas/demandas.css — quadro das demandas (os comuns estão em ../demandas_engenharia.css) */
+.dem-filtros{display:flex;gap:10px;align-items:center;flex-wrap:wrap;border-bottom:1px solid var(--linha)}
+.tab-dem td{vertical-align:top}
+.tab-dem td.dem-tit{min-width:280px;max-width:520px;white-space:normal}
+.tab-dem td.dem-tit small{display:block;margin-top:4px;color:var(--mut);font-size:12px}
+.tab-dem td.dem-tit small.obs{font-style:italic}
+.tab-dem tr.st-concluido td.dem-tit b{color:var(--mut)}
+.tab-dem td.dem-feito{min-width:150px;max-width:240px}
+.tab-dem td.dem-feito small{display:block;color:var(--mut);font-size:11.5px;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.barra{display:inline-block;width:70px;height:6px;border-radius:3px;background:var(--linha2);vertical-align:middle;margin-right:6px;overflow:hidden}
+.barra i{display:block;height:100%;background:var(--az)}
+.dem-feito>span:not(.barra){font-size:12px;font-weight:700}
+.dem-passos{margin:0 0 12px;padding-left:20px;line-height:1.7;font-size:13.5px}
+.dem-prev{margin-top:12px}
+.dem-prev p{display:flex;gap:6px;align-items:center;flex-wrap:wrap}

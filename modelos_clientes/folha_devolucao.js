@@ -4,8 +4,8 @@
 //  navegador (Ctrl+P), como o boletim da corrida. Não mudar sem pedido.
 //  Registro fotográfico: um ANEXO por modelo (pedido do usuário, 2026-12-01).
 // =====================================================================
-import { raiz } from '../comum/banco.js?v=2.0.10';
-import { esc, fmtData } from '../comum/casca.js?v=2.0.10';
+import { raiz } from '../comum/banco.js?v=2.1.0';
+import { esc, fmtData } from '../comum/casca.js?v=2.1.0';
 
 export const DECL_PADRAO = 'Eu, {nome}, portador do CPF nº {cpf} e RG nº {rg}, declaro que, na data de {data}, retirei com o veículo {veiculo} placa {placa}, da empresa {empresa}, localizada na {endereco}, os modelos descritos acima, nas condições apresentadas no registro fotográfico deste documento.';
 export const EMPRESA_PADRAO = {

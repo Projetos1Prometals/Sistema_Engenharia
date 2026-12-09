@@ -128,6 +128,16 @@ service cloud.firestore {
       allow write: if editaMcli();
     }
 
+    // ---------- Demandas da Engenharia (tela "demandas": quadro e relatório da semana) ----------
+    match /eng_demandas/{id} {
+      allow read: if ve(['demandas']);
+      allow write: if edita('demandas');
+    }
+    match /eng_demandas_semanas/{id} {   // observações do relatório de cada semana
+      allow read: if ve(['demandas']);
+      allow write: if edita('demandas');
+    }
+
     // ---------- Robô do app comercial de pedidos (Supabase): só lê os modelos, nunca grava ----------
     match /{colecao}/{doc} {
       allow read: if logado() && email() in ['integracao@prometals.co']
