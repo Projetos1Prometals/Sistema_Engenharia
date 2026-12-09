@@ -3,13 +3,13 @@
 //  (equivalente à aba PREENCHIMENTO + boletim + laboratório)
 //  ?id=<id da corrida>; sem id = nova corrida.
 // =====================================================================
-import * as banco from '../../comum/banco.js?v=2.1.9';
-import { definirTrilha, aviso, janela, esc, num, fmt, fmtKg, hoje, icone, podeEditar, endereco, parametro, ir } from '../../comum/casca.js?v=2.1.9';
+import * as banco from '../../comum/banco.js?v=2.1.12';
+import { definirTrilha, aviso, janela, esc, num, fmt, fmtKg, hoje, icone, podeEditar, endereco, parametro, ir } from '../../comum/casca.js?v=2.1.12';
 import {
   ELEMENTOS, ELEMENTOS_LAB_EXTRA, COL, mesmaLiga, calcular, situacaoElemento, numeroCorrida, codigoRetornoDaCorrida, idCorrida,
   lerOps, temAnalise, normLiga, baixaDoRetorno, anoCorrida, corridaPrevista,
-} from '../calculo.js?v=2.1.9';
-import { S, C, ED, cfg, proximosNumeros, avancarContadores, ligaDe, sucatas, ferroligas, semMeta, ent, entNum, optLigas, fmtComp, url, iniciarTela, aoMudarDados } from '../base_liga.js?v=2.1.9';
+} from '../calculo.js?v=2.1.12';
+import { S, C, ED, cfg, proximosNumeros, avancarContadores, ligaDe, sucatas, ferroligas, semMeta, ent, entNum, optLigas, fmtComp, url, iniciarTela, aoMudarDados } from '../base_liga.js?v=2.1.12';
 
 let editor = null;     // corrida aberta: { id, d (rascunho), sujo }
 iniciarTela({
@@ -83,7 +83,7 @@ function paginaCorrida(id) {
     </div>
     ${!ed.importada ? '' : orig.controle && !temAnalise(orig.estimadoPlanilha)
       ? `<div class="faixa lar nao-imprimir">Corrida importada da planilha Controle de Corrida (aba ${esc(orig.controle.aba)}, linha ${esc(orig.controle.linha)}). Essa planilha não tem a composição estimada${orig.controle.total ? `; total na planilha ${fmtKg(orig.controle.total)} kg${orig.controle.recarga ? ` (com ${fmtKg(orig.controle.recarga)} kg de recarga)` : ''}` : ''}.</div>`
-      : `<div class="faixa lar nao-imprimir">Corrida importada da planilha. A composição das entradas manuais não ficou salva na planilha, por isso o estimado mostrado é o que a planilha calculou na época.${orig.controle ? ` Completada com a planilha Controle de Corrida (aba ${esc(orig.controle.aba)}, linha ${esc(orig.controle.linha)}).` : ''}</div>`}
+      : `<div class="faixa lar nao-imprimir">Corrida importada da planilha. A composição dos retornos manuais não ficou salva na planilha, por isso o estimado mostrado é o que a planilha calculou na época.${orig.controle ? ` Completada com a planilha Controle de Corrida (aba ${esc(orig.controle.aba)}, linha ${esc(orig.controle.linha)}).` : ''}</div>`}
     <div class="nao-imprimir" id="faixaPrevista"></div>
     <div class="nao-imprimir" id="ficha">
       <div class="cartao"><h2>Dados de produção</h2><div class="corpo"><div class="linha-campos">
@@ -106,7 +106,7 @@ function paginaCorrida(id) {
         <div class="cartao"><h2>Sucatas (kg)</h2><div class="corpo"><div class="grade-kg" id="boxSucatas"></div></div></div>
       </div>
       <div class="cartao"><h2>Correção — elementos de liga (kg)</h2><div class="corpo"><div class="grade-kg" id="boxLigas"></div></div></div>
-      <div class="cartao"><h2>Entrada manual<span class="cresce"></span><span class="mut" style="text-transform:none;letter-spacing:0;font-weight:400">material fora do cadastro (forma perdida, retorno sem análise…)</span><button class="btn peq so-ed" id="btAddMan">${icone('mais')} Entrada</button></h2><div class="corpo" id="boxManuais"></div></div>
+      <div class="cartao"><h2>Retorno manual<span class="cresce"></span><span class="mut" style="text-transform:none;letter-spacing:0;font-weight:400">material fora do cadastro (forma perdida, retorno sem análise…)</span><button class="btn peq so-ed" id="btAddMan">${icone('mais')} Retorno manual</button></h2><div class="corpo" id="boxManuais"></div></div>
       <div class="cartao"><h2>Retorno e certificado<span class="cresce"></span><span id="retGeradoInfo"></span></h2><div class="corpo" id="boxLab"></div></div>
       <div class="cartao"><h2>Observações</h2><div class="corpo"><textarea class="ent" data-f="obs" placeholder="Anotações da corrida">${esc(d.obs || '')}</textarea></div></div>
     </div>
@@ -238,7 +238,7 @@ function paginaCorrida(id) {
 
   function montarManuais() {
     const box = C.querySelector('#boxManuais');
-    if (!d.manuais.length) { box.innerHTML = '<div class="mut">Nenhuma entrada manual. Use para um material que não está no cadastro, informando o kg e a composição (%).</div>'; return; }
+    if (!d.manuais.length) { box.innerHTML = '<div class="mut">Nenhum retorno manual. Use para um material que não está no cadastro, informando o kg e a composição (%).</div>'; return; }
     box.innerHTML = `<div class="tab-wrap"><table class="tab tab-comp"><thead><tr><th>Descrição</th><th class="dir">kg</th>${ELEMENTOS.map(e => `<th class="cen">${e}</th>`).join('')}<th></th></tr></thead><tbody>
       ${d.manuais.map((m, i) => `<tr>
         <td style="min-width:180px">${ent(`data-man="${i}" data-k="desc" placeholder="ex.: Forma perdida"`, m.desc)}</td>

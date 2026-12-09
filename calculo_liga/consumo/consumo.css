@@ -24,8 +24,8 @@
 /* ---------- gráfico (colunas empilhadas) ----------
    Cores: 4 primeiras da paleta categórica de referência (azul, laranja, verde-água, amarelo),
    passo próprio do modo escuro e do claro. A ordem é fixa: Retorno, Sucata, Ferroligas, Entrada manual. */
-:root{--g1:#338ced;--g2:#e76624;--g3:#00a888;--g4:#d28e05}
-:root[data-tema="claro"]{--g1:#257de0;--g2:#f47230;--g3:#00b894;--g4:#f2a600}
+:root{--g1:#338ced;--g2:#e76624;--g3:#00a888;--g4:#d28e05;--g5:#9887ef}
+:root[data-tema="claro"]{--g1:#257de0;--g2:#f47230;--g3:#00b894;--g4:#f2a600;--g5:#6a4ce2}
 .graf-legenda{display:flex;flex-wrap:wrap;gap:16px;font-size:12.5px;color:var(--mut);margin-bottom:8px}
 .graf-legenda span{display:inline-flex;align-items:center;gap:6px}
 .graf-legenda i, .g-dica i{display:inline-block;width:10px;height:10px;border-radius:3px}
@@ -41,3 +41,18 @@
 .g-dica div span{margin-left:auto;padding-left:14px;font-variant-numeric:tabular-nums}
 .g-dica .tot{border-top:1px solid var(--linha2);padding-top:4px;font-weight:700}
 @media print{ .g-dica{display:none} .g-grade{stroke:#ddd} .g-eixo{fill:#333} }
+
+/* ---------- rankings: sucatas, ferroligas e ligas mais usadas ----------
+   Uma série por cartão (sem legenda): sucata = laranja, ferroliga = verde-água (as mesmas do gráfico),
+   ligas fundidas = violeta (5ª cor da paleta). "Outros" em cinza. */
+.rankings{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:16px;margin-bottom:16px}
+.rankings .cartao{margin:0}
+.rk-linha{display:grid;grid-template-columns:minmax(80px,30%) 1fr auto;align-items:center;gap:10px;padding:5px 0;font-size:13px}
+.rk-nome{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rk-1 .rk-nome{font-weight:700}
+.rk-trilho{height:14px;display:block}
+.rk-barra{display:block;height:100%;border-radius:0 4px 4px 0;min-width:2px}
+.rk-valor{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+.rk-valor small{color:var(--mut);font-size:11px}
+.rk-valor .rk-sub{display:block;line-height:1.1}
+@media print{ .rankings{grid-template-columns:1fr 1fr} }

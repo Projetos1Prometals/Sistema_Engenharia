@@ -26,7 +26,7 @@ em português. Visão geral e passo a passo de instalação: `LEIA-ME.md`.
 
 ## Versão (cache do navegador)
 - **Um número só** para tudo: `VERSAO` em `comum/casca.js` = o `?v=` de **todos** os `import`, `<script>` e `<link>`
-  (hoje 2.1.9). Ao mudar qualquer .js/.css, suba a versão em todos de uma vez
+  (hoje 2.1.12). Ao mudar qualquer .js/.css, suba a versão em todos de uma vez
   (`sed -i -E "s/\?v=[0-9]+\.[0-9]+\.[0-9]+/?v=X.Y.Z/g"` nos .js/.html), para o navegador não misturar arquivos novos com
   antigos do cache (e `casca.js`/`banco.js` não virarem duas cópias, o que quebra o acesso carregado).
 
@@ -39,8 +39,11 @@ em português. Visão geral e passo a passo de instalação: `LEIA-ME.md`.
   (`corrida.materiais`), entrada manual e carga total. Filtros: ano, liga, incluir corridas da planilha. Só mostra colunas
   de material usado; clique na linha abre as corridas do período; "Copiar para o Excel" (texto com tabulação).
   **Gráfico** (`desenharGrafico()`, SVG feito à mão, sem biblioteca): colunas empilhadas por período, do mais antigo à esquerda
-  (ano escolhido = os 12 meses), ordem fixa Retorno · Sucata · Ferroligas · Entrada manual, cores `--g1..--g4` em `consumo.css`
+  (ano escolhido = os 12 meses), ordem fixa Retorno · Sucata · Ferroligas · Retorno manual, cores `--g1..--g4` em `consumo.css`
   (paleta categórica de referência, passo do modo escuro e do claro); dica ao passar o mouse; clique na coluna abre as corridas.
+  **Rankings** embaixo (`desenharRankings()`, pedido do usuário, 2026-12-09): Sucatas e Ferroligas mais usadas (kg) e Ligas mais
+  fundidas (kg de carga + nº de corridas; some com filtro de liga), maior em cima, até 12 (o resto vira "Outros", que não dita a escala).
+- "Entrada manual" (`corrida.manuais`) aparece na tela como **"Retorno manual"** (pedido do usuário, 2026-12-09; só o nome).
 - Listas de Corridas e de Retornos: em sequência do nº da corrida (ano, nº anual, maior primeiro). O retorno usa a corrida
   ligada ou, nos da planilha, a de mesmo nº refratário + anual. Configurações do módulo: `sistema/configuracoes/` (usa `base_liga.js`).
 
@@ -214,6 +217,9 @@ fundo branco, bordas pretas finas, cabeçalhos cinza.
   vai para folhas de continuação (cabeçalho, identificação, itens, assinatura, rodapé). "Página" vira "1 de N"
   quando o campo está no formato "N de N". A assinatura é a imagem de `eng_config/certificado` e sai em todas as folhas.
 - Editado direto na folha (contenteditable) e **salva sozinho** ~0,7 s depois de parar de digitar.
+- **Baixar PDF** (pedido do usuário, 2026-12-09): `baixarPdf()` em `base_certificados.js` — as mesmas folhas da impressão viram imagem
+  (html2canvas, escala 3; o `zoom` vira `transform` no clone) numa A4 do jsPDF (cdnjs, só quando precisa). Um arquivo por
+  certificado, nome `Certificado - nº - corrida - cliente.pdf` (`nomePdf()`). Botões: na folha, em cada linha da lista e "dos selecionados".
 - **OPs Itens** num padrão só (pedido do usuário, 2026-12-09): `padraoOps()` em `base_certificados.js` → "3583 / 3585" (só se o texto
   for números e separadores; repetidas saem). Na folha e no "Novo certificado": digita a OP e **Enter** põe " / " para a próxima;
   Enter sem OP vai para o campo seguinte; colar uma coluna do Excel entra no padrão. A lista mostra no padrão.

@@ -7,9 +7,9 @@
 //  Código · Descrição · Qtd · Liga); embaixo da descrição, o que foi feito na semana.
 //  Imprimir (A4) ou Copiar texto (e-mail, WhatsApp).
 // =====================================================================
-import * as banco from '../comum/banco.js?v=2.1.9';
-import { aviso, janela, esc, icone, fmtData, hoje } from '../comum/casca.js?v=2.1.9';
-import { S, ED, COL, colunaDe, camposPcp, feitosNa, semanaDe, naSemana, textoSemana, dm } from './base_demandas.js?v=2.1.9';
+import * as banco from '../comum/banco.js?v=2.1.12';
+import { aviso, janela, esc, icone, fmtData, hoje } from '../comum/casca.js?v=2.1.12';
+import { S, ED, COL, colunaDe, camposPcp, feitosNa, semanaDe, naSemana, textoSemana, dm } from './base_demandas.js?v=2.1.12';
 
 function partes(sem) {
   const porPedido = (a, b) => String(camposPcp(a).pedido).localeCompare(String(camposPcp(b).pedido), 'pt', { numeric: true });

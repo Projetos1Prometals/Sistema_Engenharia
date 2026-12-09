@@ -3,16 +3,16 @@
 //  na folha (salva sozinho ~0,7 s depois de parar de digitar).
 //  ?id=<id do certificado>   (&focar=certNo põe o cursor no campo)
 // =====================================================================
-import * as banco from '../../comum/banco.js?v=2.1.9';
-import { definirTrilha, aviso, janela, esc, fmtData, icone, endereco, parametro, ir } from '../../comum/casca.js?v=2.1.9';
-import { acharLiga, numeroCorrida, temAnalise } from '../../calculo_liga/calculo.js?v=2.1.9';
-import { lerLaudoOuAvisar } from '../../calculo_liga/laudo.js?v=2.1.9';
-import { QALL, clone, abaFrom, setPath, fmtNum, parseNum, setQuimica, certHTML } from '../folha_certificado.js?v=2.1.9';
+import * as banco from '../../comum/banco.js?v=2.1.12';
+import { definirTrilha, aviso, janela, esc, fmtData, icone, endereco, parametro, ir } from '../../comum/casca.js?v=2.1.12';
+import { acharLiga, numeroCorrida, temAnalise } from '../../calculo_liga/calculo.js?v=2.1.12';
+import { lerLaudoOuAvisar } from '../../calculo_liga/laudo.js?v=2.1.12';
+import { QALL, clone, abaFrom, setPath, fmtNum, parseNum, setQuimica, certHTML } from '../folha_certificado.js?v=2.1.12';
 import {
   S, C, ED, COL, LOGO, assinatura, url, iniciarTela, aoMudarDados, norm, fmtQ, uid, nextOrdem, corridaDe, nomeCorrida, descCorrida,
   codigoRetornoDoCert, retornoDoCert, sincronizarQuimica, marcarManual, quimicaDe, conferir,
-  padraoOps, enterNasOps, pendentes, agendarSalvar, salvarPendente, gravar, estadoSalvo, abrir, ESCALA_MIN, ALTURA_UTIL_PX, prepararImpressao, imprimir,
-} from '../base_certificados.js?v=2.1.9';
+  padraoOps, enterNasOps, pendentes, agendarSalvar, salvarPendente, gravar, estadoSalvo, abrir, ESCALA_MIN, ALTURA_UTIL_PX, prepararImpressao, imprimir, baixarPdf,
+} from '../base_certificados.js?v=2.1.12';
 
 const ID = parametro('id');
 iniciarTela({
@@ -37,7 +37,8 @@ function paginaEditor(id, focar) {
         <p class="sub" style="margin:4px 0 0"><span id="estadoSalvo">${ED ? 'Clique em qualquer campo da folha e digite: salva sozinho.' : 'Só consulta.'}</span></p>
       </div>
       ${ED ? `<button class="btn" id="btDup">${icone('mais')} Duplicar</button><button class="btn perigo" id="btDel">${icone('lixo')} Excluir</button>` : ''}
-      <button class="btn pri" id="btImpr">${icone('impressora')} Imprimir / PDF</button>
+      <button class="btn" id="btPdf" title="Baixa o certificado em PDF (arquivo)">${icone('baixar')} Baixar PDF</button>
+      <button class="btn pri" id="btImpr">${icone('impressora')} Imprimir</button>
     </div>
     <div class="editor-cert">
       <div class="papel-wrap"><div id="avisoFolhas"></div><div class="papel ${ED ? 'editing' : ''}" id="papel"></div></div>
@@ -261,6 +262,7 @@ function paginaEditor(id, focar) {
     lado.addEventListener('click', e => { const li = e.target.closest('[data-ir]'); if (li) { const el = papel.querySelector(`td[data-el="${li.dataset.ir}"]`); if (el) el.scrollIntoView({ block: 'center' }); } });
   }
   C.querySelector('#btImpr').onclick = () => imprimir([cur]);
+  C.querySelector('#btPdf').onclick = () => baixarPdf([cur]);
 
   // PDF do certificado de análise do laboratório → análise química da folha
   async function lerPdfLaboratorio(f) {

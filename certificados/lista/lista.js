@@ -3,15 +3,15 @@
 //  Busca pela OP (em qual corrida ela está), corrida, material, cliente…
 //  ?novo=<id da corrida> abre a janela "Novo certificado" já com a corrida.
 // =====================================================================
-import * as banco from '../../comum/banco.js?v=2.1.9';
-import { aviso, janela, esc, icone, parametro, filtroDaTela, ir } from '../../comum/casca.js?v=2.1.9';
-import { numeroCorrida } from '../../calculo_liga/calculo.js?v=2.1.9';
-import { criarCertificadosDe, retornosSemCertificado } from '../auto.js?v=2.1.9';
-import { FIXED, DEF, clone, hojeBR, abaFrom, setQuimica, SEC_AFTER_Q, shiftNum } from '../folha_certificado.js?v=2.1.9';
+import * as banco from '../../comum/banco.js?v=2.1.12';
+import { aviso, janela, esc, icone, parametro, filtroDaTela, ir } from '../../comum/casca.js?v=2.1.12';
+import { numeroCorrida } from '../../calculo_liga/calculo.js?v=2.1.12';
+import { criarCertificadosDe, retornosSemCertificado } from '../auto.js?v=2.1.12';
+import { FIXED, DEF, clone, hojeBR, abaFrom, setQuimica, SEC_AFTER_Q, shiftNum } from '../folha_certificado.js?v=2.1.12';
 import {
   S, C, ED, url, iniciarTela, aoMudarDados, norm, opTokens, primeiraLinha, uid, nextOrdem, maisRecente, corridaDe, nomeCorrida, descCorrida,
-  analiseDaCorrida, quimicaDe, gravar, abrir, imprimir, padraoOps, enterNasOps,
-} from '../base_certificados.js?v=2.1.9';
+  analiseDaCorrida, quimicaDe, gravar, abrir, imprimir, baixarPdf, padraoOps, enterNasOps,
+} from '../base_certificados.js?v=2.1.12';
 
 const busca = filtroDaTela('certificados', { q: '' });
 busca.sel = new Set();
@@ -71,6 +71,7 @@ function paginaLista() {
       <span class="mut" id="cnt"></span><span class="cresce"></span>
       <span class="mut" id="selInfo"></span>
       <button class="btn peq" id="btLimparSel">Limpar seleção</button>
+      <button class="btn peq" id="btPdfSel">${icone('baixar')} Baixar PDF dos selecionados</button>
       <button class="btn peq" id="btImprSel">${icone('impressora')} Imprimir selecionados</button>
     </div><div class="tab-wrap" id="tabela"></div></div>`;
   const q = C.querySelector('#q');
@@ -85,12 +86,14 @@ function paginaLista() {
   C.querySelector('#resbox').onclick = e => { const b = e.target.closest('[data-abrir]'); if (b) abrir(b.dataset.abrir); };
   C.querySelector('#btLimparSel').onclick = () => { busca.sel.clear(); atualizar(); };
   C.querySelector('#btImprSel').onclick = () => imprimir(S.certs.filter(c => busca.sel.has(c.id)).sort((a, b) => (b.ordem || 0) - (a.ordem || 0)));
+  C.querySelector('#btPdfSel').onclick = () => baixarPdf(S.certs.filter(c => busca.sel.has(c.id)).sort((a, b) => (b.ordem || 0) - (a.ordem || 0)));
   C.querySelector('#tabela').onclick = e => {
     const ck = e.target.closest('[data-ck]');
     if (ck) { ck.checked ? busca.sel.add(ck.dataset.ck) : busca.sel.delete(ck.dataset.ck); atualizarSel(); return; }
     if (e.target.closest('td.ck')) return;
     const ckAll = e.target.closest('#ckAll');
     if (ckAll) return;
+    const pdf = e.target.closest('[data-pdf]'); if (pdf) { baixarPdf([S.certs.find(c => c.id === pdf.dataset.pdf)]); return; }
     const p = e.target.closest('[data-imprimir]'); if (p) { imprimir([S.certs.find(c => c.id === p.dataset.imprimir)]); return; }
     const tr = e.target.closest('tr[data-id]'); if (tr) abrir(tr.dataset.id);
   };
@@ -101,6 +104,7 @@ function paginaLista() {
     C.querySelector('#selInfo').textContent = n ? n + ' selecionado(s)' : '';
     C.querySelector('#btLimparSel').style.display = n ? '' : 'none';
     C.querySelector('#btImprSel').disabled = !n;
+    C.querySelector('#btPdfSel').disabled = !n;
   }
   function atualizar() {
     const nsc = C.querySelector('#nSemCert'); if (nsc) { const n = retornosSemCertificado(S).length; nsc.textContent = n ? '(' + n + ')' : ''; }
@@ -135,7 +139,7 @@ function paginaLista() {
         <td class="ops">${esc(padraoOps(r.opsItens))}</td><td>${esc(r.material)}</td><td class="num"><b>${esc(r.opLiga)}</b></td>
         <td class="cli">${esc(r.cliente)}</td><td class="num">${esc(certs[0] || '')}${certs.length > 1 ? ` <small class="mut">+${certs.length - 1}</small>` : ''}</td>
         <td class="num">${esc(r.dataEmissao)}</td>
-        <td><button class="botao-ic" data-imprimir="${esc(r.id)}" title="Imprimir / PDF">${icone('impressora')}</button></td></tr>`; }).join('')}
+        <td style="white-space:nowrap"><button class="botao-ic" data-pdf="${esc(r.id)}" title="Baixar PDF">${icone('baixar')}</button><button class="botao-ic" data-imprimir="${esc(r.id)}" title="Imprimir">${icone('impressora')}</button></td></tr>`; }).join('')}
       </tbody></table>${linhas.length > 400 ? `<div class="vazio">Mostrando 400 de ${linhas.length}. Refine a busca.</div>` : ''}`;
     atualizarSel();
   }

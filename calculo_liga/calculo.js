@@ -49,7 +49,7 @@ export function itensDaCarga(corrida, { materiais, retornosPorCodigo }) {
   for (const m of corrida.manuais || []) {
     const kg = +m.kg || 0;
     if (!kg) continue;
-    itens.push({ tipo: 'manual', nome: m.desc || 'Entrada manual', kg, teores: m.analise || {}, semAnalise: !temAnalise(m.analise) });
+    itens.push({ tipo: 'manual', nome: m.desc || 'Retorno manual', kg, teores: m.analise || {}, semAnalise: !temAnalise(m.analise) });
   }
   const qtd = corrida.materiais || {};
   for (const mat of materiais) {

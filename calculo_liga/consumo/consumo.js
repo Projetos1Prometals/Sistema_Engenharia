@@ -5,9 +5,9 @@
 //  Mesmas colunas da planilha de controle.
 //  Conta só o que entra no forno: retorno = Solicitado (a recarga não entra).
 // =====================================================================
-import { esc, fmtKg, fmtData, icone, aviso, filtroDaTela } from '../../comum/casca.js?v=2.1.9';
-import { mesmaLiga, numeroCorrida, corridaPrevista } from '../calculo.js?v=2.1.9';
-import { S, C, optLigas, url, iniciarTela, aoMudarDados } from '../base_liga.js?v=2.1.9';
+import { esc, fmtKg, fmtData, icone, aviso, filtroDaTela } from '../../comum/casca.js?v=2.1.12';
+import { mesmaLiga, numeroCorrida, corridaPrevista } from '../calculo.js?v=2.1.12';
+import { S, C, optLigas, url, iniciarTela, aoMudarDados, ligaDe } from '../base_liga.js?v=2.1.12';
 
 const anoAtual = String(new Date().getFullYear());
 const f = filtroDaTela('consumo', { por: 'mes', ano: anoAtual, liga: '', planilha: true });
@@ -58,6 +58,7 @@ function desenhar() {
     </div></div>
     <div class="kpis" id="kpis"></div>
     <div class="cartao"><h2 id="tituloGraf">Consumo por mês (kg)</h2><div class="corpo"><div id="legenda" class="graf-legenda"></div><div id="grafico" class="graf-consumo"></div></div></div>
+    <div class="rankings" id="rankings"></div>
     <div class="cartao"><div class="tab-wrap" id="tabela"></div></div>
     <p class="mut" id="rodape" style="font-size:12.5px"></p>`;
   const aberto = new Set();   // períodos com as corridas abertas embaixo
@@ -97,6 +98,7 @@ function desenhar() {
     // agrupa por período
     const grupos = new Map();
     const total = vazio();
+    const porLiga = new Map();   // liga fundida → { corridas, kg de carga }
     for (const c of base) {
       const d = dataUTC(c.data);
       if (!d || (f.ano && String(d.getUTCFullYear()) !== f.ano)) continue;
@@ -105,6 +107,9 @@ function desenhar() {
       const g = grupos.get(p.chave), x = consumoDe(c);
       somar(g.soma, x); somar(total, x);
       g.corridas.push({ c, x });
+      const nomeLiga = (ligaDe(c.liga) || {}).nome || c.liga || '(sem liga)', l = porLiga.get(nomeLiga) || { corridas: 0, kg: 0 };
+      l.corridas++; l.kg += x.retorno + x.manual + Object.values(x.kg).reduce((a, b) => a + b, 0);
+      porLiga.set(nomeLiga, l);
     }
     const lista = [...grupos.values()].sort((a, b) => b.chave.localeCompare(a.chave));
 
@@ -142,7 +147,7 @@ function desenhar() {
           <tr><th rowspan="2">${rotPer}</th><th rowspan="2" class="dir">Corridas</th><th rowspan="2" class="mat sep">Retorno</th>
             ${suc.length ? `<th colspan="${suc.length}" class="grupo suc sep">Sucata (kg)</th>` : ''}
             ${lig.length ? `<th colspan="${lig.length}" class="grupo lig sep">Ferroligas (kg)</th>` : ''}
-            ${temManual ? '<th rowspan="2" class="mat sep">Entrada manual</th>' : ''}
+            ${temManual ? '<th rowspan="2" class="mat sep">Retorno manual</th>' : ''}
             <th rowspan="2" class="mat sep">Carga total</th></tr>
           <tr>${suc.map(th).join('')}${lig.map(th).join('')}</tr>
         </thead><tbody>
@@ -156,14 +161,44 @@ function desenhar() {
     C.querySelector('#rodape').textContent = (semData ? `${semData} corrida(s) sem data não entram na conta. ` : '')
       + 'Clique numa linha (ou numa coluna do gráfico) para ver as corridas daquele período.';
     desenharGrafico(lista, { suc, lig, temManual, somaDe });
+    desenharRankings(total, porLiga, suc, lig);
 
     // texto para o Excel (separado por tabulação, números com vírgula)
     const n = x => (x ? String(Math.round(x * 10) / 10).replace('.', ',') : '0');
-    const cab = [rotPer, 'Corridas', 'Retorno', ...suc.map(m => m.nome), ...lig.map(m => m.nome), ...(temManual ? ['Entrada manual'] : []), 'Carga total'];
+    const cab = [rotPer, 'Corridas', 'Retorno', ...suc.map(m => m.nome), ...lig.map(m => m.nome), ...(temManual ? ['Retorno manual'] : []), 'Carga total'];
     const linha = (rot, s) => [rot, s.corridas, n(s.retorno), ...suc.map(m => n(s.kg[m.id])), ...lig.map(m => n(s.kg[m.id])), ...(temManual ? [n(s.manual)] : []), n(cargaDe(s))].join('\t');
     copiar = [cab.join('\t'), ...lista.map(g => linha(g.rotulo + (g.sub ? ' (' + g.sub + ')' : ''), g.soma)), linha('Total', total)].join('\n');
   }
-  // ---------- gráfico: colunas empilhadas por período (retorno, sucata, ferroligas, entrada manual) ----------
+  // ---------- rankings: sucatas, ferroligas e ligas mais usadas (barras deitadas, maior em cima) ----------
+  function desenharRankings(total, porLiga, suc, lig) {
+    const el = C.querySelector('#rankings');
+    const periodoTxt = f.ano ? `em ${f.ano}` : 'em todos os anos';
+    const MAX = 12;
+    const cartao = (titulo, itens, cor, unidade, vazio) => {
+      itens = itens.filter(i => i.v > 0).sort((a, b) => b.v - a.v);
+      if (itens.length > MAX) {   // o resto vira "Outros"
+        const resto = itens.slice(MAX - 1);
+        itens = [...itens.slice(0, MAX - 1), { nome: `Outros (${resto.length})`, v: resto.reduce((s, i) => s + i.v, 0), dica: resto.map(i => i.nome).join(', '), outros: true }];
+      }
+      const soma = itens.reduce((s, i) => s + i.v, 0), max = Math.max(0, ...itens.filter(i => !i.outros).map(i => i.v));   // "Outros" não dita a escala
+      return `<div class="cartao"><h2>${titulo} <span class="mut" style="text-transform:none;letter-spacing:0;font-weight:400">${periodoTxt}</span></h2><div class="corpo">
+        ${!itens.length ? `<div class="vazio" style="padding:14px">${vazio}</div>` : itens.map((i, k) => {
+          const pct = soma ? Math.round(i.v / soma * 100) : 0;
+          return `<div class="rk-linha${k === 0 && !i.outros ? ' rk-1' : ''}" title="${esc(i.nome)}: ${fmtKg(i.v)} ${unidade} (${pct}%)${i.sub ? ' · ' + esc(i.sub) : ''}${i.dica ? '\n' + esc(i.dica) : ''}">
+            <span class="rk-nome">${esc(i.nome)}</span>
+            <span class="rk-trilho"><span class="rk-barra" style="width:${max ? Math.min(100, i.v / max * 100).toFixed(1) : 0}%;background:${i.outros ? 'var(--mut2)' : cor}"></span></span>
+            <span class="rk-valor">${fmtKg(i.v)} <small>${unidade} · ${pct}%</small>${i.sub ? `<small class="rk-sub">${esc(i.sub)}</small>` : ''}</span>
+          </div>`;
+        }).join('')}</div></div>`;
+    };
+    const mat = mats => mats.map(m => ({ nome: m.nome, v: total.kg[m.id] || 0 }));
+    el.innerHTML =
+      cartao('Sucatas mais usadas', mat(suc), 'var(--g2)', 'kg', 'Nenhuma sucata usada.') +
+      cartao('Ferroligas mais usadas', mat(lig), 'var(--g3)', 'kg', 'Nenhuma ferroliga usada.') +
+      (f.liga ? '' : cartao('Ligas mais fundidas', [...porLiga].map(([nome, l]) => ({ nome, v: l.kg, sub: `${l.corridas} corrida${l.corridas === 1 ? '' : 's'}` })), 'var(--g5)', 'kg de carga', 'Nenhuma corrida.'));
+  }
+
+  // ---------- gráfico: colunas empilhadas por período (retorno, sucata, ferroligas, retorno manual) ----------
   let ultimoGraf = null;
   function desenharGrafico(lista, ctx) {
     ultimoGraf = [lista, ctx];
@@ -175,7 +210,7 @@ function desenhar() {
       { nome: 'Retorno', cor: 'var(--g1)', v: s => s.retorno },
       { nome: 'Sucata', cor: 'var(--g2)', v: s => somaDe(s, suc) },
       { nome: 'Ferroligas', cor: 'var(--g3)', v: s => somaDe(s, lig) },
-      ...(temManual ? [{ nome: 'Entrada manual', cor: 'var(--g4)', v: s => s.manual }] : []),
+      ...(temManual ? [{ nome: 'Retorno manual', cor: 'var(--g4)', v: s => s.manual }] : []),
     ];
     // períodos seguidos, da esquerda (mais antigo) para a direita; meses sem corrida aparecem vazios
     const porChave = new Map(lista.map(g => [g.chave, g]));

@@ -8,13 +8,13 @@
 //  (corrida, material, OP da liga e análise do laboratório já preenchidos)
 //  e a conferência usa as normas de "Ligas e normas".
 // =====================================================================
-import * as banco from '../comum/banco.js?v=2.1.9';
-import { montar, aviso, esc, fmtData, podeEditar, podeVer, semAcesso, endereco, ir } from '../comum/casca.js?v=2.1.9';
-import { COL as COL_LIGA, acharLiga, numeroCorrida, temAnalise, ELEMENTOS, ELEMENTOS_LAB_EXTRA } from '../calculo_liga/calculo.js?v=2.1.9';
-import { criarCertificadosAuto, codigoRetornoDoCert as codigoRetornoDoCertAuto } from './auto.js?v=2.1.9';
+import * as banco from '../comum/banco.js?v=2.1.12';
+import { montar, aviso, esc, fmtData, podeEditar, podeVer, semAcesso, endereco, ir } from '../comum/casca.js?v=2.1.12';
+import { COL as COL_LIGA, acharLiga, numeroCorrida, temAnalise, ELEMENTOS, ELEMENTOS_LAB_EXTRA } from '../calculo_liga/calculo.js?v=2.1.12';
+import { criarCertificadosAuto, codigoRetornoDoCert as codigoRetornoDoCertAuto } from './auto.js?v=2.1.12';
 import {
   QALL, clone, parseNum, upgradeCert, certHTML, unidadesProdutos, produtosParte, rotuloPagina, certContinuacao,
-} from './folha_certificado.js?v=2.1.9';
+} from './folha_certificado.js?v=2.1.12';
 
 export const COL = { certs: 'eng_certificados' };
 export const CFG_ID = 'certificado';                       // eng_config/certificado → { assinatura }
@@ -252,8 +252,69 @@ export async function imprimir(lista) {
   await Promise.all([...area.querySelectorAll('img')].map(i => (i.decode ? i.decode().catch(() => {}) : null)));
   window.print();
 }
-window.addEventListener('afterprint', () => {
+function fimImpressao() {
   document.body.classList.remove('imprimindo-cert');
   const area = document.getElementById('areaImpressao'); if (area) area.innerHTML = '';
   if (tituloAntes !== null) { document.title = tituloAntes; tituloAntes = null; }
-});
+}
+window.addEventListener('afterprint', fimImpressao);
+
+// ---------------------------------------------------------------------
+// Baixar PDF (arquivo direto, sem a janela de impressão) — pedido do usuário, 2026-12-09.
+// Cada folha (as mesmas da impressão) vira uma imagem em alta resolução (html2canvas) numa página A4 (jsPDF).
+// As bibliotecas vêm do cdnjs só quando precisa. Um arquivo por certificado.
+// ---------------------------------------------------------------------
+const H2C = 'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js';
+const JSPDF = 'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js';
+function carregarLib(src, pronto) {
+  if (pronto()) return Promise.resolve();
+  return new Promise((res, rej) => {
+    const s = document.createElement('script'); s.src = src;
+    s.onload = () => res(); s.onerror = () => rej(new Error('Não foi possível carregar o gerador de PDF (sem internet?).'));
+    document.head.appendChild(s);
+  });
+}
+const limparNome = s => String(s || '').replace(/[\\/:*?"<>|\r\n]+/g, ' ').replace(/\s+/g, ' ').trim();
+export function nomePdf(r) {
+  const partes = ['Certificado', primeiraLinha(r.certNo)[0], r.aba || r.corrida, String(primeiraLinha(r.cliente)[0] || '').slice(0, 40)].map(limparNome).filter(Boolean);
+  return partes.join(' - ') + '.pdf';
+}
+// Folhas do certificado como imagens (canvas) — também usado no teste
+export async function folhasEmImagem(r, escala = 3) {
+  await carregarLib(H2C, () => !!window.html2canvas);
+  const area = prepararImpressao([r]);
+  try {
+    await Promise.all([...area.querySelectorAll('img')].map(i => (i.decode ? i.decode().catch(() => {}) : null)));
+    const telas = [];
+    for (const pag of area.querySelectorAll('.pagina-cert')) {
+      telas.push(await window.html2canvas(pag, {
+        scale: escala, backgroundColor: '#ffffff', useCORS: true, logging: false,
+        onclone: doc => {
+          const a = doc.getElementById('areaImpressao'); a.style.left = '0'; a.style.visibility = 'visible';
+          // o html2canvas não entende "zoom": vira transform (o mesmo encolhimento da impressão)
+          doc.querySelectorAll('#areaImpressao .cert').forEach(t => {
+            const z = parseFloat(t.style.zoom); if (!z || z === 1) return;
+            t.style.zoom = ''; t.style.transform = `scale(${z})`; t.style.transformOrigin = 'top left';
+          });
+        },
+      }));
+    }
+    return telas;
+  } finally { fimImpressao(); }
+}
+export async function baixarPdf(lista) {
+  lista = lista.filter(Boolean); if (!lista.length) return;
+  salvarPendente();
+  aviso(lista.length === 1 ? 'Gerando o PDF…' : `Gerando ${lista.length} PDFs…`);
+  try {
+    await carregarLib(JSPDF, () => !!(window.jspdf && window.jspdf.jsPDF));
+    for (const r of lista) {
+      const telas = await folhasEmImagem(r);
+      const pdf = new window.jspdf.jsPDF({ unit: 'mm', format: 'a4', orientation: 'portrait', compress: true });
+      telas.forEach((cv, i) => { if (i) pdf.addPage(); pdf.addImage(cv.toDataURL('image/jpeg', 0.92), 'JPEG', 0, 0, 210, 296); });
+      pdf.setProperties({ title: nomePdf(r).replace(/\.pdf$/, ''), creator: 'Sistema Engenharia · Prometals' });
+      pdf.save(nomePdf(r));
+    }
+    aviso(lista.length === 1 ? 'PDF baixado: ' + nomePdf(lista[0]) : `${lista.length} PDFs baixados (um por certificado).`);
+  } catch (e) { console.error(e); aviso('Erro ao gerar o PDF: ' + e.message, 'erro'); }
+}

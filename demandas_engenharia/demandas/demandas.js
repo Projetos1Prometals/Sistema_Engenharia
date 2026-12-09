@@ -5,11 +5,11 @@
 //  mostra (OP, Pedido, Cliente, Código, Descrição, Qtd, Liga). Sem data de entrega.
 //  Botões: Relatório da semana (relatorio.js), Colar do PCP (pcp.js) e Nova demanda (interna).
 // =====================================================================
-import * as banco from '../../comum/banco.js?v=2.1.9';
-import { aviso, janela, esc, icone, filtroDaTela } from '../../comum/casca.js?v=2.1.9';
-import { S, C, ED, COL, STATUS, iniciarTela, aoMudarDados, abrirDemanda, aplicarStatus, gravar, clone, colunaDe, camposPcp, norm } from '../base_demandas.js?v=2.1.9';
-import { lerColagem, juntarComPcp } from '../pcp.js?v=2.1.9';
-import { abrirRelatorio } from '../relatorio.js?v=2.1.9';
+import * as banco from '../../comum/banco.js?v=2.1.12';
+import { aviso, janela, esc, icone, filtroDaTela } from '../../comum/casca.js?v=2.1.12';
+import { S, C, ED, COL, STATUS, iniciarTela, aoMudarDados, abrirDemanda, aplicarStatus, gravar, clone, colunaDe, camposPcp, norm } from '../base_demandas.js?v=2.1.12';
+import { lerColagem, juntarComPcp } from '../pcp.js?v=2.1.12';
+import { abrirRelatorio } from '../relatorio.js?v=2.1.12';
 
 const f = filtroDaTela('demandas', { q: '', todasConcluidas: false });
 const MAX_CONCLUIDAS = 15;          // na coluna Concluído, só as mais recentes (o resto com "mostrar todas")

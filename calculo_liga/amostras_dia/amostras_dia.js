@@ -3,11 +3,11 @@
 //  Etiqueta do saquinho, etiquetas dos retornos e formulário A4 do
 //  laboratório (Priner), montados com as corridas do dia.
 // =====================================================================
-import * as banco from '../../comum/banco.js?v=2.1.9';
-import { aviso, janela, esc, num, hoje, fmtData, icone, filtroDaTela } from '../../comum/casca.js?v=2.1.9';
-import { COL, corridaPrevista } from '../calculo.js?v=2.1.9';
-import { etiquetasSaquinho, etiquetaRetorno, folhasRetorno, formularioPriner, PRINER_PADRAO, corridaEtiqueta } from '../etiquetas_amostras.js?v=2.1.9';
-import { S, C, ED, cfg, ligaDe, corDaLiga, ent, url, iniciarTela, aoMudarDados } from '../base_liga.js?v=2.1.9';
+import * as banco from '../../comum/banco.js?v=2.1.12';
+import { aviso, janela, esc, num, hoje, fmtData, icone, filtroDaTela } from '../../comum/casca.js?v=2.1.12';
+import { COL, corridaPrevista } from '../calculo.js?v=2.1.12';
+import { etiquetasSaquinho, etiquetaRetorno, folhasRetorno, formularioPriner, PRINER_PADRAO, corridaEtiqueta } from '../etiquetas_amostras.js?v=2.1.12';
+import { S, C, ED, cfg, ligaDe, corDaLiga, ent, url, iniciarTela, aoMudarDados } from '../base_liga.js?v=2.1.12';
 
 const amostras = filtroDaTela('amostras', { data: null, fora: new Set(), copias: 1, retornos: false });
 amostras.fora = new Set();
