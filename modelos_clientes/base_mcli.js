@@ -8,11 +8,11 @@
 //  Aqui ficam os dados, o acesso, as janelas e as ações comuns às telas.
 //  Permissão: tela "modelosClientes" em Usuários e acessos.
 // =====================================================================
-import * as banco from '../comum/banco.js?v=2.1.2';
-import { montar, definirTrilha, marcarMenu, aviso, janela, esc, fmtData, icone, hoje, podeEditar, podeVer, semAcesso, modoLeitura, endereco, filtroDaTela, ir } from '../comum/casca.js?v=2.1.2';
-import { empresa, fmtDataHora } from './folha_devolucao.js?v=2.1.2';
-import { TIPOS_FOTO, FASES_FOTO, faseDaFoto, enviarFotos, preencherFotos, urlFoto, apagarFoto } from './fotos.js?v=2.1.2';
-import { norm } from './planilha.js?v=2.1.2';
+import * as banco from '../comum/banco.js?v=2.1.3';
+import { montar, definirTrilha, marcarMenu, aviso, janela, esc, fmtData, icone, hoje, podeEditar, podeVer, semAcesso, modoLeitura, endereco, filtroDaTela, ir } from '../comum/casca.js?v=2.1.3';
+import { empresa, fmtDataHora } from './folha_devolucao.js?v=2.1.3';
+import { TIPOS_FOTO, FASES_FOTO, faseDaFoto, enviarFotos, preencherFotos, urlFoto, apagarFoto } from './fotos.js?v=2.1.3';
+import { norm } from './planilha.js?v=2.1.3';
 
 export const COL = {
   clientes: 'eng_clientes', modelos: 'eng_mcli_modelos', eventos: 'eng_mcli_eventos', devolucoes: 'eng_mcli_devolucoes',
@@ -88,7 +88,7 @@ function chegou(nome) {
   if (!desenhado) {
     desenhado = true; window.scrollTo(0, 0); desenhar();
     // puxa sozinho da Instrução de Processo (só quem edita; precisa do login guardado neste navegador)
-    if (ED) import('./sincronizar_ip.js?v=2.1.2').then(x => x.sincronizarAuto()).catch(e => console.warn(e));
+    if (ED) import('./sincronizar_ip.js?v=2.1.3').then(x => x.sincronizarAuto()).catch(e => console.warn(e));
   }
   else if (pagina && !pagina.fixa) pagina.atualizar();
 }

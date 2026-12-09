@@ -1,9 +1,9 @@
 // =====================================================================
 //  almoxarifado_modelos/modelos/modelos.js — tela Modelos (lista)
 // =====================================================================
-import { esc, icone, filtroDaTela } from '../../comum/casca.js?v=2.1.2';
-import { normCodigo, situacao, lerPosicao } from '../regras.js?v=2.1.2';
-import { S, C, ED, url, iniciarTela, aoMudarDados, tagSit, fmtValor, kpi, somenteLeitura } from '../base_modelos.js?v=2.1.2';
+import { esc, icone, filtroDaTela } from '../../comum/casca.js?v=2.1.3';
+import { normCodigo, situacao, lerPosicao } from '../regras.js?v=2.1.3';
+import { S, C, ED, url, iniciarTela, aoMudarDados, tagSit, fmtValor, kpi, somenteLeitura } from '../base_modelos.js?v=2.1.3';
 
 const f = filtroDaTela('modelos', { chip: 'todos', rua: '', q: '' });
 iniciarTela({ ver: ['modelos'], edita: 'modelos', menu: 'modelos', trilha: ['Almoxarifado modelos', 'Modelos'], desenhar });
