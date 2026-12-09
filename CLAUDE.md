@@ -26,7 +26,7 @@ em português. Visão geral e passo a passo de instalação: `LEIA-ME.md`.
 
 ## Versão (cache do navegador)
 - **Um número só** para tudo: `VERSAO` em `comum/casca.js` = o `?v=` de **todos** os `import`, `<script>` e `<link>`
-  (hoje 2.1.4). Ao mudar qualquer .js/.css, suba a versão em todos de uma vez
+  (hoje 2.1.5). Ao mudar qualquer .js/.css, suba a versão em todos de uma vez
   (`sed -i -E "s/\?v=[0-9]+\.[0-9]+\.[0-9]+/?v=X.Y.Z/g"` nos .js/.html), para o navegador não misturar arquivos novos com
   antigos do cache (e `casca.js`/`banco.js` não virarem duas cópias, o que quebra o acesso carregado).
 
@@ -56,9 +56,21 @@ Cada item de `corrida.retornos` é `{ codigo, kg, recarga }`:
   reservar número e OPs antes de fundir (cliente que quer rastreio na peça). Status "Prevista" (não conta em Aguardando análise),
   chip/KPI "Previstas" na lista; a data pode ficar em branco (`ano` gravado; `anoCorrida()`); **não** gera retorno
   (nem pelo botão); fora das Amostras do dia e do Consumo. Lançada a carga e salva, vira corrida normal e o retorno é criado.
-- Botão **"Reservar corridas"** (lista de Corridas): liga, quantidade, data opcional e OPs por linha (1ª OP preenche em sequência;
-  colar coluna do Excel); cria as previstas com os próximos nº anual e refratário (`proximosNumeros()` em `base_liga.js`) e
-  atualiza os contadores.
+- Botão **"Reservar corridas"** (lista de Corridas): liga, quantidade, ano (atual ou o seguinte; a data, se houver, manda),
+  data opcional, 1º nº anual e 1º refratário (sugeridos, editáveis) e OPs por linha (1ª OP preenche em sequência; colar coluna
+  do Excel); cria as previstas e avança os contadores. **Ano seguinte** (ex.: reservar janeiro/2027 em dezembro, que ainda terá
+  corridas): só nº anual + OPs, refratário em branco ("ao fundir") e os contadores não mudam. Na ficha, ao lançar a carga
+  numa corrida sem refratário, ele vira o próximo da sequência.
+
+### Numeração das corridas (virada do ano, 2026-12-09; a empresa volta em 06/01/2027 e passa a usar só o sistema)
+- **Nº anual recomeça em 1 a cada ano**; nº refratário segue entre os anos (zera só em "Começar novo refratário").
+- `eng_config/liga.contadores = { ano, anual, refratario }`. Contador antigo sem `ano`: vale o ano da corrida com aquele nº
+  anual (`anoDoContador()`). `proximosNumeros(ano)` = maior anual do ano (contador só se for daquele ano) + 1; refratário =
+  maior entre o contador e o das previstas já numeradas + 1.
+  `avancarContadores(ano, anual, ref, {fundindo})` (ficha e reserva) só avança: ano mais novo, ou mesmo ano com anual ≥
+  (o refratário vai junto); `fundindo` (corrida nova ou prevista recebendo a carga) avança o refratário mesmo com anual
+  menor (reservada fundida depois de corridas de nº maior).
+- Ficha de corrida nova: trocar a data para outro ano troca o nº anual sugerido (se não foi mudado à mão).
 
 ### Retorno automático (`retornoAutomatico()` em `ficha_corrida/ficha_corrida.js`)
 - Toda corrida **do sistema** (não as importadas e não as previstas) gera/atualiza o seu retorno ao ser salva: código
@@ -110,6 +122,11 @@ fundo branco, bordas pretas finas, cabeçalhos cinza.
     até 7 dias de diferença (as datas das planilhas divergem), confirmando por OP, nº anual, liga ou carga.
     Os dados da Controle ficam em `corrida.controle` e são aplicados por `aplicarControle()` — também
     ao reimportar a Calculo, para não se perderem.
+  - **Linha sem carga** (total 0 e nenhum kg), sem data ou com data dos últimos 30 dias (ou futura), da aba do ano atual
+    ou do anterior: corrida **reservada** → vira **prevista do sistema** (`origem: 'sistema'`, id `AAAA-NNN` = `idCorrida()`,
+    data pode ficar vazia; `out.previstas`). Se o id já existe no sistema, não é mexida. Ao importar, somem as `hist-`/`planilha-`
+    sem carga que a planilha não manda mais e a prevista que a planilha agora traz fundida (mesmo ano e nº anual com carga).
+    Na aba Banco de dados (Calculo), linha sem carga e sem material é pulada. (Pedido do usuário, 2026-12-09.)
   - As outras viram histórico `hist-AAAA-NNN` (sem estimado). Retorno gerado: pelo código
     "ref-anual-LIGA" do retorno (Dados Retorno não tem nº de relatório).
   - Cabeçalhos com acento ("N° Relatório"): normalizar com NFD antes do `cab()`.

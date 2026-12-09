@@ -5,11 +5,11 @@
 //  Telas: corridas/, ficha_corrida/, amostras_dia/, retornos/, ligas_normas/,
 //  sucatas_ferroligas/ e sistema/configuracoes/.
 // =====================================================================
-import * as banco from '../comum/banco.js?v=2.1.4';
-import { montar, esc, fmt, podeEditar, podeVer, modoLeitura, semAcesso, aviso, endereco } from '../comum/casca.js?v=2.1.4';
-import { COL, acharLiga, saldos, normLiga, anoCorrida } from './calculo.js?v=2.1.4';
-import { LIGAS_INICIAIS, MATERIAIS_INICIAIS, CONFIG_INICIAL } from './dados_iniciais.js?v=2.1.4';
-import { corPadrao } from './etiquetas_amostras.js?v=2.1.4';
+import * as banco from '../comum/banco.js?v=2.1.5';
+import { montar, esc, fmt, podeEditar, podeVer, modoLeitura, semAcesso, aviso, endereco } from '../comum/casca.js?v=2.1.5';
+import { COL, acharLiga, saldos, normLiga, anoCorrida, corridaPrevista } from './calculo.js?v=2.1.5';
+import { LIGAS_INICIAIS, MATERIAIS_INICIAIS, CONFIG_INICIAL } from './dados_iniciais.js?v=2.1.5';
+import { corPadrao } from './etiquetas_amostras.js?v=2.1.5';
 
 // ---------------------------------------------------------------------
 // Estado (dados que chegam do banco)
@@ -31,11 +31,36 @@ export const corDaLiga = nome => { const l = ligaDe(nome); return (l && l.cor) |
 export const sucatas = () => S.materiais.filter(m => m.tipo === 'sucata');
 export const ferroligas = () => S.materiais.filter(m => m.tipo !== 'sucata');
 export function semMeta(o) { const x = { ...o }; delete x.id; delete x._em; delete x._por; return x; }
-// Próximos números de corrida (nova corrida e "Reservar corridas"): anual = maior do ano + 1; refratário = contador + 1
-export function proximosNumeros() {
-  const c = cfg().contadores || {}, ano = String(new Date().getFullYear());
-  const maxAnual = Math.max(+c.anual || 0, ...S.corridas.filter(x => anoCorrida(x) === ano).map(x => +x.anual || 0));
-  return { anual: maxAnual + 1, refratario: (+c.refratario || 0) + 1 };
+// Ano a que o contador anual pertence: o gravado ou, em contador antigo (sem ano), o da corrida mais nova
+// com aquele nº anual (sem ela, o ano atual)
+export function anoDoContador() {
+  const c = cfg().contadores || {};
+  if (+c.ano) return +c.ano;
+  const anos = S.corridas.filter(x => +x.anual === +c.anual).map(x => +anoCorrida(x) || 0).filter(Boolean);
+  return anos.length ? Math.max(...anos) : new Date().getFullYear();
+}
+// Próximos números de corrida (nova corrida e "Reservar corridas"). O nº anual recomeça em 1 a cada ano:
+// anual = maior do ano + 1 (o contador só vale se for daquele ano); refratário = contador + 1 (segue entre os anos,
+// zera só em "Começar novo refratário").
+export function proximosNumeros(ano = new Date().getFullYear()) {
+  const c = cfg().contadores || {};
+  const doContador = anoDoContador() === +ano ? +c.anual || 0 : 0;
+  const maxAnual = Math.max(doContador, ...S.corridas.filter(x => anoCorrida(x) === String(ano)).map(x => +x.anual || 0));
+  // previstas já numeradas (reservadas na planilha ou aqui) seguram o nº do refratário
+  const maxRefPrev = Math.max(0, ...S.corridas.filter(x => corridaPrevista(x) && +anoCorrida(x) >= anoDoContador()).map(x => +x.refratario || 0));
+  return { anual: maxAnual + 1, refratario: Math.max(+c.refratario || 0, maxRefPrev) + 1 };
+}
+// Grava os contadores depois de salvar/reservar corridas: só avança.
+// Anual: ano mais novo, ou mesmo ano com anual maior (aí o refratário vai junto, como sempre foi).
+// fundindo (corrida nova ou prevista que recebeu a carga agora): o refratário avança mesmo com anual menor —
+// a reservada pode ser fundida depois de corridas de nº anual maior.
+export function avancarContadores(ano, anual, refratario, { fundindo = false } = {}) {
+  const c = cfg().contadores || {}, anoCt = anoDoContador();
+  const ct = { ano: anoCt, anual: +c.anual || 0, refratario: +c.refratario || 0 };
+  let mudou = false;
+  if (+ano > anoCt || (+ano === anoCt && +anual >= ct.anual)) { Object.assign(ct, { ano: +ano, anual: +anual, refratario: +refratario || 0 }); mudou = true; }
+  if (fundindo && +refratario > ct.refratario) { ct.refratario = +refratario; mudou = true; }
+  return mudou ? banco.salvar(COL.config, 'liga', { ...cfg(), contadores: ct }) : null;
 }
 
 // Endereço de uma tela do módulo: url('ficha_corrida', { id }) → calculo_liga/ficha_corrida/index.html?id=…

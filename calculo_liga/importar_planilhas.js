@@ -4,8 +4,8 @@
 //  corridas (aba Banco de dados) e contadores (aba SET.).
 //  Usa a biblioteca SheetJS, carregada só quando precisa.
 // =====================================================================
-import { ELEMENTOS, acharLiga, normLiga, lerOps, temAnalise } from './calculo.js?v=2.1.4';
-import { idSeguro } from '../comum/banco.js?v=2.1.4';
+import { ELEMENTOS, acharLiga, normLiga, lerOps, temAnalise } from './calculo.js?v=2.1.5';
+import { idSeguro } from '../comum/banco.js?v=2.1.5';
 
 const SHEETJS = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
 
@@ -175,6 +175,8 @@ export async function lerPlanilha(arquivo, ligasAtuais) {
         for (const [ci, id] of BD_MATERIAIS) { const kg = n(row[ci]); if (kg) materiais[id] = kg; }
         const estimadoPlanilha = {};
         ELEMENTOS.forEach((e, i) => { const v = n(row[BD_ESTIMADO + i]); if (v != null) estimadoPlanilha[e] = v; });
+        // linha ainda sem carga (corrida reservada): fica de fora; ela vem como prevista da planilha Controle de Corrida
+        if (!(n(row[4]) > 0) && !retornos.length && !manuais.length && !Object.keys(materiais).length) continue;
         const temp = n(String(row[5] == null ? '' : row[5]).replace(/[^\d.,]/g, ''));
         out.corridas.push({
           id: 'planilha-' + String(seq).padStart(4, '0'),
@@ -310,7 +312,7 @@ export async function lerControle(arquivo, { ligas, retornos, corridas }) {
     return melhor;
   };
 
-  const out = { completar: [], novas: [], abas: [], avisos, ultima: null };
+  const out = { completar: [], novas: [], previstas: [], abas: [], avisos, ultima: null };
   const usados = new Set();
   const abas = wb.SheetNames.map(nome => ({ nome, ano: (nome.match(/^\s*controle[\s_]*corrida[\s_]*(\d{4})\s*$/i) || [])[1] }))
     .filter(a => a.ano).sort((a, b) => a.ano - b.ano);
@@ -335,18 +337,23 @@ export async function lerControle(arquivo, { ligas, retornos, corridas }) {
     const cMat = [], cMan = [];
     h.forEach((x, i) => { if (CT_MATERIAIS[x]) cMat.push([i, CT_MATERIAIS[x]]); else if (CT_MANUAIS[x]) cMan.push([i, CT_MANUAIS[x]]); });
     if (cRef < 0 || cAnual < 0 || cRetKg < 0) { avisos.push(`Aba "${nome}": colunas diferentes do esperado; aba ignorada.`); continue; }
-    const resumo = { aba: nome, ano: +ano, lidas: 0, completadas: 0, novas: 0 };
+    const resumo = { aba: nome, ano: +ano, lidas: 0, completadas: 0, novas: 0, previstas: 0 };
 
     for (let r = iCab + 1; r < L.length; r++) {
       const row = L[r] || [];
       const data = dataISO(row[cData]);
       const ref = n(row[cRef]), anual = n(row[cAnual]);
-      if (!data || (ref == null && anual == null)) continue;      // linhas de total / em branco
-      resumo.lidas++;
+      if (ref == null && anual == null) continue;      // linhas de total / em branco
       const ligaBruta = txt(row[cLiga]) || txt(row[cTerc]).replace(/\(\s*terceir\w*\s*\)/i, '').trim();
       const liga = nomeLiga(ligaBruta);
       const recarga = cRec >= 0 ? (n(row[cRec]) || 0) : 0;
       const total = cTot >= 0 ? n(row[cTot]) : null;
+      // Sem carga (total 0 e nenhum kg lançado): corrida reservada na planilha → vira corrida prevista do sistema
+      const kgLancados = [cRetKg, ...cMat.map(x => x[0]), ...cMan.map(x => x[0])].reduce((s, i) => s + (n(row[i]) || 0), 0);
+      const recente = !data || (Date.now() - new Date(data)) / 86400000 <= 30;   // sem data, futura ou dos últimos 30 dias
+      const semCarga = recente && +ano >= new Date().getFullYear() - 1 && !(total > 0) && !kgLancados && anual != null && !!(liga || (cOp >= 0 && txt(row[cOp])));
+      if (!data && !semCarga) continue;
+      resumo.lidas++;
       const retorno = cRet >= 0 && txt(row[cRet]) ? acharRetorno(row[cRet]) : '';
       const relatorio = cRel >= 0 ? txt(row[cRel]) : '';
       const opsTexto = cOp >= 0 ? txt(row[cOp]) : '';
@@ -364,6 +371,20 @@ export async function lerControle(arquivo, { ligas, retornos, corridas }) {
       }
       if (!ct.outrosRastreios.length) delete ct.outrosRastreios;
       Object.keys(ct).forEach(k => { if (ct[k] === '' || ct[k] == null || ct[k] === false) delete ct[k]; });
+
+      if (semCarga) {
+        const anoP = data ? +data.slice(0, 4) : +ano;
+        out.previstas.push({
+          id: `${anoP}-${String(anual).padStart(3, '0')}`,   // = idCorrida(): a mesma corrida criada no sistema
+          origem: 'sistema', data: data || '', ano: anoP, refratario: ref != null ? ref : '', anual,
+          liga, ligaId: normLiga(liga), fs: '', ops: ct.ops || [], temperatura: '',
+          retornos: retorno ? [{ codigo: retorno, kg: 0, recarga: 0 }] : [], manuais: [], materiais: {},
+          carga: 0, estimado: {}, real: {}, lab: {}, retornoGerado: '',
+          obs: `Prevista trazida da planilha Controle de Corrida (aba ${nome}, linha ${r + 1}).`,
+        });
+        resumo.previstas++;
+        continue;
+      }
 
       const existente = acharNoBanco(data, ref, anual, liga, ct.ops || [], total != null ? total - recarga : null, usados);
       if (existente) {
@@ -405,7 +426,7 @@ export async function lerControle(arquivo, { ligas, retornos, corridas }) {
   if (semLiga) avisos.push(`${semLiga} corridas sem liga na planilha.`);
   const todos = [...out.completar.map(x => x.ct), ...out.novas.map(c => c.controle)];
   out.resumo = {
-    completadas: out.completar.length, novas: out.novas.length,
+    completadas: out.completar.length, novas: out.novas.length, previstas: out.previstas.length,
     comRecarga: todos.filter(ct => ct.recarga).length,
     comRelatorio: todos.filter(ct => ct.relatorio).length,
     ligadasAnalise: todos.filter(ct => ct.retornoGerado).length,

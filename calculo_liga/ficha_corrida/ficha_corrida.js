@@ -3,13 +3,13 @@
 //  (equivalente à aba PREENCHIMENTO + boletim + laboratório)
 //  ?id=<id da corrida>; sem id = nova corrida.
 // =====================================================================
-import * as banco from '../../comum/banco.js?v=2.1.4';
-import { definirTrilha, aviso, janela, esc, num, fmt, fmtKg, hoje, icone, podeEditar, endereco, parametro, ir } from '../../comum/casca.js?v=2.1.4';
+import * as banco from '../../comum/banco.js?v=2.1.5';
+import { definirTrilha, aviso, janela, esc, num, fmt, fmtKg, hoje, icone, podeEditar, endereco, parametro, ir } from '../../comum/casca.js?v=2.1.5';
 import {
   ELEMENTOS, ELEMENTOS_LAB_EXTRA, COL, mesmaLiga, calcular, situacaoElemento, numeroCorrida, codigoRetornoDaCorrida, idCorrida,
-  lerOps, temAnalise, normLiga, baixaDoRetorno, anoCorrida,
-} from '../calculo.js?v=2.1.4';
-import { S, C, ED, cfg, proximosNumeros, ligaDe, sucatas, ferroligas, semMeta, ent, entNum, optLigas, fmtComp, url, iniciarTela, aoMudarDados } from '../base_liga.js?v=2.1.4';
+  lerOps, temAnalise, normLiga, baixaDoRetorno, anoCorrida, corridaPrevista,
+} from '../calculo.js?v=2.1.5';
+import { S, C, ED, cfg, proximosNumeros, avancarContadores, ligaDe, sucatas, ferroligas, semMeta, ent, entNum, optLigas, fmtComp, url, iniciarTela, aoMudarDados } from '../base_liga.js?v=2.1.5';
 
 let editor = null;     // corrida aberta: { id, d (rascunho), sujo }
 iniciarTela({
@@ -88,7 +88,7 @@ function paginaCorrida(id) {
     <div class="nao-imprimir" id="ficha">
       <div class="cartao"><h2>Dados de produção</h2><div class="corpo"><div class="linha-campos">
         <label class="campo">Liga<select class="ent" data-f="liga">${optLigas(d.liga)}</select></label>
-        <label class="campo">Nº refratário${entNum('data-f="refratario"', d.refratario)}</label>
+        <label class="campo">Nº refratário${entNum('data-f="refratario" placeholder="ao fundir"', d.refratario)}</label>
         <label class="campo">Nº anual${entNum('data-f="anual"', d.anual)}</label>
         <label class="campo">Data<input class="ent" type="date" data-f="data" value="${esc(d.data || '')}"></label>
         <label class="campo">Temperatura (°C)${entNum('data-f="temperatura" placeholder="ex.: 1650"', d.temperatura)}</label>
@@ -122,7 +122,16 @@ function paginaCorrida(id) {
     const t = e.target;
     let mexeu = true;
     if (t.dataset.f) {
+      const antes = d[t.dataset.f];
       d[t.dataset.f] = t.value;
+      // Corrida nova com a data em outro ano: o nº anual sugerido passa a ser o daquele ano (se não foi mudado à mão)
+      if (t.dataset.f === 'data' && !ed.id && /^\d{4}/.test(t.value) && String(antes || '').slice(0, 4) !== t.value.slice(0, 4)) {
+        const anoAntes = +String(antes || '').slice(0, 4) || new Date().getFullYear();
+        if (+d.anual === proximosNumeros(anoAntes).anual) {
+          d.anual = proximosNumeros(+t.value.slice(0, 4)).anual;
+          ficha.querySelector('[data-f="anual"]').value = d.anual;
+        }
+      }
       if (t.dataset.f === 'liga' && e.type === 'change') {
         const l = ligaDe(t.value);
         if (l && l.temperatura && !d.temperatura) { d.temperatura = String(l.temperatura); ficha.querySelector('[data-f="temperatura"]').value = d.temperatura; }
@@ -325,6 +334,11 @@ function paginaCorrida(id) {
     const calc = calcAtual();
     const prevista = !ed.importada && !(calc.carga > 0);   // sem carga: corrida prevista (data opcional, sem retorno)
     if (!n.data && !prevista) return aviso('Informe a data.', 'erro');
+    // Reservada para o ano seguinte (refratário em branco): o refratário é o próximo da sequência quando a carga é lançada
+    if (!prevista && !ed.importada && !n.refratario) {
+      n.refratario = d.refratario = proximosNumeros().refratario;
+      const campo = C.querySelector('[data-f="refratario"]'); if (campo) campo.value = d.refratario;
+    }
     const ano = n.data ? +n.data.slice(0, 4) : (+anoCorrida(orig) || new Date().getFullYear());
     const novoId = ed.id || idCorrida({ ...n, ano });
     if (!ed.id && S.corridas.some(c => c.id === novoId)) return aviso(`Já existe a corrida anual ${n.anual} em ${ano}. Confira o número.`, 'erro');
@@ -345,10 +359,7 @@ function paginaCorrida(id) {
     if (!ed.importada && !prevista) { dados.retornoGerado = d.retornoGerado = retornoAutomatico(n, liga, novoId, ed.retornoOpc); ed.retornoOpc = null; }
     banco.salvar(COL.corridas, novoId, dados).catch(e => aviso('Erro ao salvar: ' + e.message, 'erro'));
     // Atualiza os contadores se esta é a corrida mais recente
-    const ct = cfg().contadores || {};
-    if (!ed.importada && n.anual >= (+ct.anual || 0)) {
-      banco.salvar(COL.config, 'liga', { ...cfg(), contadores: { anual: n.anual, refratario: n.refratario || 0 } });
-    }
+    if (!ed.importada) avancarContadores(ano, n.anual, n.refratario, { fundindo: !prevista && (!orig || corridaPrevista(orig)) });
     ed.sujo = false;
     const eraNova = !ed.id;
     ed.id = novoId;

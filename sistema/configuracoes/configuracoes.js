@@ -3,11 +3,11 @@
 //  Forno, numeração das corridas, importação das planilhas do Cálculo de
 //  Liga e cópia de segurança. Usa a base do Cálculo de Liga.
 // =====================================================================
-import * as banco from '../../comum/banco.js?v=2.1.4';
-import { aviso, janela, esc, num, hoje, fmtData, icone, baixarArquivo } from '../../comum/casca.js?v=2.1.4';
-import { COL, numeroCorrida } from '../../calculo_liga/calculo.js?v=2.1.4';
-import { lerPlanilha, lerControle, aplicarControle } from '../../calculo_liga/importar_planilhas.js?v=2.1.4';
-import { S, C, est, cfg, semMeta, entNum, iniciarTela, aoMudarDados } from '../../calculo_liga/base_liga.js?v=2.1.4';
+import * as banco from '../../comum/banco.js?v=2.1.5';
+import { aviso, janela, esc, num, hoje, fmtData, icone, baixarArquivo } from '../../comum/casca.js?v=2.1.5';
+import { COL, numeroCorrida, anoCorrida, corridaPrevista } from '../../calculo_liga/calculo.js?v=2.1.5';
+import { lerPlanilha, lerControle, aplicarControle } from '../../calculo_liga/importar_planilhas.js?v=2.1.5';
+import { S, C, est, cfg, semMeta, entNum, iniciarTela, aoMudarDados, anoDoContador } from '../../calculo_liga/base_liga.js?v=2.1.5';
 
 iniciarTela({ tela: 'config', trilha: ['Sistema', 'Configurações'], desenhar });
 
@@ -52,7 +52,7 @@ function desenhar() {
         <label class="campo">Carga máxima kg${entNum('id="fMax"', forno.max)}</label></div>
       <button class="btn so-ed" style="margin-top:12px" id="btForno">${icone('salvar')} Salvar forno</button>`;
     C.querySelector('#boxCont').innerHTML = `<div class="linha-campos">
-        <label class="campo">Última corrida anual${entNum('id="cAn"', ct.anual)}</label>
+        <label class="campo">Última corrida anual de ${anoDoContador()}${entNum('id="cAn"', ct.anual)}</label>
         <label class="campo">Última corrida do refratário${entNum('id="cRef"', ct.refratario)}</label></div>
       <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
         <button class="btn so-ed" id="btCont">${icone('salvar')} Salvar numeração</button>
@@ -67,7 +67,7 @@ function desenhar() {
       aviso('Forno salvo.');
     };
     C.querySelector('#btCont').onclick = () => {
-      banco.salvar(COL.config, 'liga', { ...cfg(), contadores: { anual: num(C.querySelector('#cAn').value) || 0, refratario: num(C.querySelector('#cRef').value) || 0 } });
+      banco.salvar(COL.config, 'liga', { ...cfg(), contadores: { ano: anoDoContador(), anual: num(C.querySelector('#cAn').value) || 0, refratario: num(C.querySelector('#cRef').value) || 0 } });
       aviso('Numeração salva.');
     };
     C.querySelector('#btRefr').onclick = () => {
@@ -122,6 +122,10 @@ async function importarPlanilha(arquivo) {
         const atual = S.corridas.find(x => x.id === id);
         ops.push({ col: COL.corridas, id, dados: aplicarControle(resto, atual && atual.controle) });
       });
+      if (el.querySelector('#iCor').checked) {
+        apagarVaziasDaPlanilha(ops, 'planilha-', new Set(dados.corridas.map(c => c.id)));
+        apagarPrevistasFundidas(ops, dados.corridas);
+      }
       if (el.querySelector('#iCfg').checked && dados.config) ops.push({ col: COL.config, id: 'liga', dados: { ...cfg(), ...dados.config } });
       if (!ops.length) { aviso('Nada marcado para importar.', 'erro'); return false; }
       el.querySelectorAll('button').forEach(b => { b.disabled = true; });
@@ -147,7 +151,7 @@ async function importarControle(arquivo) {
   catch (e) { console.error(e); st.textContent = ''; return aviso('Não consegui ler a planilha: ' + e.message, 'erro'); }
   st.textContent = '';
   const r = dados.resumo;
-  if (!r.completadas && !r.novas) return aviso('Nenhuma corrida encontrada nas abas "Controle Corrida AAAA".', 'erro');
+  if (!r.completadas && !r.novas && !r.previstas) return aviso('Nenhuma corrida encontrada nas abas "Controle Corrida AAAA".', 'erro');
   const semBanco = !S.corridas.some(c => String(c.id).startsWith('planilha-'));
   const ct = cfg().contadores || {};
   const u = dados.ultima;
@@ -155,11 +159,11 @@ async function importarControle(arquivo) {
   const contadorNovo = u && String(u.data).startsWith(anoAtual) && (u.anual || 0) > (+ct.anual || 0);
   janela({
     titulo: 'Importar ' + arquivo.name, larga: true,
-    html: `<table class="tab" style="margin-bottom:12px"><thead><tr><th>Aba</th><th class="dir">Corridas</th><th class="dir">Completam corridas já importadas</th><th class="dir">Novas no histórico</th></tr></thead><tbody>
-        ${dados.abas.map(a => `<tr><td>${esc(a.aba)}</td><td class="dir num">${a.lidas}</td><td class="dir num">${a.completadas}</td><td class="dir num">${a.novas}</td></tr>`).join('')}
+    html: `<table class="tab" style="margin-bottom:12px"><thead><tr><th>Aba</th><th class="dir">Corridas</th><th class="dir">Completam corridas já importadas</th><th class="dir">Novas no histórico</th><th class="dir">Previstas (sem carga)</th></tr></thead><tbody>
+        ${dados.abas.map(a => `<tr><td>${esc(a.aba)}</td><td class="dir num">${a.lidas}</td><td class="dir num">${a.completadas}</td><td class="dir num">${a.novas}</td><td class="dir num">${a.previstas}</td></tr>`).join('')}
       </tbody></table>
       <p style="margin:0 0 8px">${r.comRecarga} corridas com recarga · ${r.comRelatorio} com nº de relatório · ${r.ligadasAnalise} ligadas ao retorno que geraram (com a análise do laboratório).</p>
-      <p class="mut" style="margin:0 0 8px">Entram como "histórico da planilha": não mexem no saldo dos retornos. A carga de cada corrida é o total da planilha menos a recarga.</p>
+      <p class="mut" style="margin:0 0 8px">Entram como "histórico da planilha": não mexem no saldo dos retornos. A carga de cada corrida é o total da planilha menos a recarga. Linhas sem carga (reservadas, com ou sem data) viram <b>corridas previstas</b> do sistema: a carga é lançada aqui e o retorno é criado ao salvar.</p>
       ${semBanco ? `<div class="faixa verm" style="margin:0 0 8px">Ainda não há corridas da planilha <b>Calculo de Ligas</b>. Se importar a Controle primeiro, as corridas de nov/2025 em diante podem aparecer duas vezes depois. Recomendo importar a Calculo de Ligas antes.</div>` : ''}
       <label class="opcao"><input type="checkbox" id="iCt" ${contadorNovo ? 'checked' : ''} ${u ? '' : 'disabled'}> <b>Atualizar a numeração</b>${u ? `: última corrida da planilha é a ${esc(numeroCorrida(u))} de ${fmtData(u.data)} (no sistema: anual ${+ct.anual || 0}, refratário ${+ct.refratario || 0})` : ''}.</label>
       ${dados.avisos.length ? `<div class="faixa lar" style="margin-top:12px">${dados.avisos.slice(0, 8).map(esc).join('<br>')}${dados.avisos.length > 8 ? `<br>… e mais ${dados.avisos.length - 8}` : ''}</div>` : ''}
@@ -176,12 +180,20 @@ async function importarControle(arquivo) {
         // corrida já importada e depois editada no sistema: mantém o laboratório e as observações dela
         ops.push({ col: COL.corridas, id, dados: atual ? { ...resto, real: atual.real || {}, lab: { ...resto.lab, ...(atual.lab || {}) }, obs: atual.obs || resto.obs } : resto });
       }
+      // Reservadas na planilha (sem carga): viram corridas previstas do sistema. A que já existe no sistema não é mexida
+      // (pode já ter sido editada ou fundida aqui).
+      for (const c of dados.previstas) {
+        const { id, ...resto } = c;
+        if (!S.corridas.some(x => x.id === id)) ops.push({ col: COL.corridas, id, dados: resto });
+      }
+      apagarVaziasDaPlanilha(ops, 'hist-', new Set(dados.novas.map(c => c.id)));
+      apagarPrevistasFundidas(ops, dados.novas);
       if (el.querySelector('#iCt').checked && u) ops.push({ col: COL.config, id: 'liga', dados: { ...cfg(), contadores: { anual: u.anual || 0, refratario: u.refratario || 0 } } });
       el.querySelectorAll('button').forEach(b => { b.disabled = true; });
       const prog = el.querySelector('#progCtrl');
       try {
         await banco.emLote(ops, (feito, total) => { prog.textContent = `Gravando ${feito} de ${total}…`; });
-        aviso(`Importação concluída: ${r.completadas} corridas completadas e ${r.novas} no histórico.`);
+        aviso(`Importação concluída: ${r.completadas} corridas completadas e ${r.novas} no histórico${r.previstas ? `; ${r.previstas} previstas (sem carga)` : ""}.`);
       } catch (e) {
         console.error(e);
         aviso('Erro na importação: ' + e.message, 'erro');
@@ -214,4 +226,20 @@ async function restaurarBackup(arquivo) {
   }
   await banco.emLote(ops);
   aviso('Cópia restaurada.');
+}
+
+// ---------------------------------------------------------------------
+// Corridas reservadas (sem carga) na passagem planilha → sistema
+// ---------------------------------------------------------------------
+const chaveAnual = c => `${anoCorrida(c)}|${c.anual}`;
+// Corridas vazias (sem carga) que uma importação antiga trouxe como histórico e que a planilha não manda mais: saem
+function apagarVaziasDaPlanilha(ops, prefixo, idsAgora) {
+  S.corridas.filter(c => c.origem === 'planilha' && String(c.id).startsWith(prefixo) && !(+c.carga > 0) && !idsAgora.has(c.id))
+    .forEach(c => ops.push({ col: COL.corridas, id: c.id, apagar: true }));
+}
+// Prevista do sistema que a planilha agora traz fundida (mesmo ano e nº anual, com carga): sai, se ainda estiver sem carga
+function apagarPrevistasFundidas(ops, corridasComCarga) {
+  const fundidas = new Set(corridasComCarga.filter(c => +c.carga > 0 && c.anual != null).map(chaveAnual));
+  S.corridas.filter(c => c.origem !== 'planilha' && corridaPrevista(c) && fundidas.has(chaveAnual(c)))
+    .forEach(c => ops.push({ col: COL.corridas, id: c.id, apagar: true }));
 }

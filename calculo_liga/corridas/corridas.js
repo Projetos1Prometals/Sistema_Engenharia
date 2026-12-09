@@ -1,10 +1,10 @@
 // =====================================================================
 //  calculo_liga/corridas/corridas.js — tela Corridas (lista)
 // =====================================================================
-import * as banco from '../../comum/banco.js?v=2.1.4';
-import { esc, fmtKg, fmtData, icone, podeVer, filtroDaTela, janela, aviso } from '../../comum/casca.js?v=2.1.4';
-import { COL, mesmaLiga, conferir, numeroCorrida, statusCorrida, temAnalise, corridaPrevista, idCorrida, lerOps } from '../calculo.js?v=2.1.4';
-import { S, C, cfg, ligaDe, optLigas, url, iniciarTela, aoMudarDados, proximosNumeros } from '../base_liga.js?v=2.1.4';
+import * as banco from '../../comum/banco.js?v=2.1.5';
+import { esc, fmtKg, fmtData, icone, podeVer, filtroDaTela, janela, aviso } from '../../comum/casca.js?v=2.1.5';
+import { COL, mesmaLiga, conferir, numeroCorrida, statusCorrida, temAnalise, corridaPrevista, idCorrida, lerOps } from '../calculo.js?v=2.1.5';
+import { S, C, cfg, ligaDe, optLigas, url, iniciarTela, aoMudarDados, proximosNumeros, avancarContadores } from '../base_liga.js?v=2.1.5';
 
 const f = filtroDaTela('corridas', { chip: 'todas', liga: '', q: '' });
 iniciarTela({ tela: 'corridas', trilha: ['Cálculo de Liga', 'Corridas'], desenhar });
@@ -101,8 +101,7 @@ function desenhar() {
 // Reservar corridas para um pedido (rastreabilidade na peça): cria corridas previstas — sem carga, sem retorno —
 // com os próximos nº anual e nº refratário em sequência, cada uma com a(s) sua(s) OP(s). A carga é lançada depois, na ficha.
 function reservarCorridas() {
-  const prox = proximosNumeros();
-  const ano = new Date().getFullYear();
+  const anoHoje = new Date().getFullYear();
   let ops = [];   // texto das OPs de cada linha (guardado ao mudar a quantidade)
   janela({
     titulo: 'Reservar corridas',
@@ -111,30 +110,54 @@ function reservarCorridas() {
       <div class="linha-campos">
         <label class="campo">Liga<select class="ent" id="rLiga">${optLigas('')}</select></label>
         <label class="campo">Quantas corridas<input class="ent num" id="rQtd" type="number" min="1" max="60" value="1"></label>
+        <label class="campo">Ano<select class="ent" id="rAno">${[anoHoje, anoHoje + 1].map(a => `<option>${a}</option>`).join('')}</select></label>
         <label class="campo">Data prevista (opcional)<input class="ent" id="rData" type="date"></label>
+      </div>
+      <div class="linha-campos" style="margin-top:12px">
+        <label class="campo">1º nº anual<input class="ent num" id="rAnual" type="number" min="1"></label>
+        <label class="campo">1º nº refratário<input class="ent num" id="rRef" type="number" min="1"></label>
         <label class="campo">1ª OP (preenche em sequência)<input class="ent num" id="rOp" inputmode="numeric" placeholder="ex.: 3571"></label>
       </div>
-      <p class="mut" style="margin:12px 0 6px">Cada linha aceita mais de uma OP (ex.: 3571, 3572). Pode colar uma coluna de OPs do Excel na primeira linha.</p>
+      <p class="mut" style="margin:12px 0 6px">O nº anual recomeça em 1 a cada ano. Cada linha aceita mais de uma OP (ex.: 3571, 3572). Pode colar uma coluna de OPs do Excel na primeira linha.</p>
       <div class="tab-wrap" id="rLinhas"></div>`,
     botoes: [{ texto: 'Cancelar' }, { texto: 'Reservar', cls: 'pri', acao: salvar }],
     aoAbrir(el) {
-      const qtd = () => Math.max(1, Math.min(60, Math.round(+el.querySelector('#rQtd').value || 1)));
+      const $ = s => el.querySelector(s);
+      const qtd = () => Math.max(1, Math.min(60, Math.round(+$('#rQtd').value || 1)));
       const lerTela = () => { el.querySelectorAll('[data-op]').forEach(i => { ops[+i.dataset.op] = i.value; }); };
+      // Ano que vem: o refratário fica em branco (este ano ainda terá corridas antes delas no forno); é preenchido ao fundir
+      const numerar = () => {
+        const p = proximosNumeros(+$('#rAno').value), fut = +$('#rAno').value > anoHoje, rf = $('#rRef');
+        $('#rAnual').value = p.anual;
+        rf.disabled = fut; rf.value = fut ? '' : p.refratario; rf.placeholder = fut ? 'definido ao fundir' : '';
+      };
       const desenharLinhas = () => {
         lerTela();
-        el.querySelector('#rLinhas').innerHTML = `<table class="tab"><thead><tr><th>Nº refratário</th><th>Nº anual</th><th>OPs</th></tr></thead><tbody>
-          ${Array.from({ length: qtd() }, (_, i) => `<tr><td class="num">${prox.refratario + i}</td><td class="num">${prox.anual + i}</td>
+        const an = Math.round(+$('#rAnual').value || 1), rf = Math.round(+$('#rRef').value || 0);
+        $('#rLinhas').innerHTML = `<table class="tab"><thead><tr><th>Nº refratário</th><th>Nº anual</th><th>OPs</th></tr></thead><tbody>
+          ${Array.from({ length: qtd() }, (_, i) => `<tr><td class="num">${rf ? rf + i : '<span class="mut" title="Preenchido quando a carga for lançada">ao fundir</span>'}</td><td class="num">${an + i}</td>
             <td><input class="ent" data-op="${i}" value="${esc(ops[i] || '')}"></td></tr>`).join('')}</tbody></table>`;
       };
-      el.querySelector('#rQtd').oninput = desenharLinhas;
-      el.querySelector('#rOp').oninput = e => {
+      $('#rQtd').oninput = desenharLinhas;
+      $('#rAnual').oninput = desenharLinhas;
+      $('#rRef').oninput = desenharLinhas;
+      $('#rAno').onchange = () => { $('#rData').value = ''; numerar(); desenharLinhas(); };
+      // a data manda no ano
+      $('#rData').onchange = e => {
+        const a = e.target.value.slice(0, 4);
+        if (a && a !== $('#rAno').value) {
+          if (![...$('#rAno').options].some(o => o.value === a)) $('#rAno').insertAdjacentHTML('beforeend', `<option>${a}</option>`);
+          $('#rAno').value = a; numerar(); desenharLinhas();
+        }
+      };
+      $('#rOp').oninput = e => {
         const v = parseInt(e.target.value, 10);
         if (!v) return;
         ops = Array.from({ length: qtd() }, (_, i) => String(v + i));
         el.querySelectorAll('[data-op]').forEach(i => { i.value = ops[+i.dataset.op]; });
       };
       // Colar uma coluna do Excel: uma linha por corrida (a quantidade cresce se preciso)
-      el.querySelector('#rLinhas').addEventListener('paste', e => {
+      $('#rLinhas').addEventListener('paste', e => {
         const alvo = e.target.closest('[data-op]');
         const linhasColadas = (e.clipboardData.getData('text') || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
         if (!alvo || linhasColadas.length < 2) return;
@@ -142,10 +165,11 @@ function reservarCorridas() {
         lerTela();
         const ini = +alvo.dataset.op;
         linhasColadas.forEach((s, k) => { ops[ini + k] = s.replace(/\t+/g, ', '); });
-        el.querySelector('#rQtd').value = Math.max(qtd(), Math.min(60, ini + linhasColadas.length));
+        $('#rQtd').value = Math.max(qtd(), Math.min(60, ini + linhasColadas.length));
         ops = ops.slice(0, 60);
         desenharLinhas();
       });
+      numerar();
       desenharLinhas();
     },
   });
@@ -155,11 +179,15 @@ function reservarCorridas() {
     if (!nomeLiga) { aviso('Escolha a liga.', 'erro'); return false; }
     const liga = ligaDe(nomeLiga);
     const data = el.querySelector('#rData').value || '';
-    const anoC = data ? +data.slice(0, 4) : ano;
-    const linhas = [...el.querySelectorAll('[data-op]')].map((i, k) => ({ anual: prox.anual + k, refratario: prox.refratario + k, opsTexto: i.value.trim() }));
+    const anoC = data ? +data.slice(0, 4) : +el.querySelector('#rAno').value;
+    const futuro = anoC > anoHoje;   // ano que vem: sem refratário e sem mexer nos contadores deste ano
+    const an = Math.round(+el.querySelector('#rAnual').value || 0), rf = futuro ? 0 : Math.round(+el.querySelector('#rRef').value || 0);
+    if (an < 1 || (!futuro && rf < 1)) { aviso('Informe o 1º nº anual e o 1º nº refratário.', 'erro'); return false; }
+    const linhas = [...el.querySelectorAll('[data-op]')].map((i, k) => ({ anual: an + k, refratario: futuro ? '' : rf + k, opsTexto: i.value.trim() }));
+    const nome = l => (l.refratario ? l.refratario + ' / ' : '') + l.anual;
     const novas = linhas.map(l => ({ id: idCorrida({ anual: l.anual, data, ano: anoC }), l }));
     const repetida = novas.find(x => S.corridas.some(c => c.id === x.id));
-    if (repetida) { aviso(`Já existe a corrida anual ${repetida.l.anual} em ${anoC}. Feche e abra de novo para pegar os próximos números.`, 'erro'); return false; }
+    if (repetida) { aviso(`Já existe a corrida anual ${repetida.l.anual} em ${anoC}. Confira o 1º nº anual.`, 'erro'); return false; }
     const ult = linhas[linhas.length - 1];
     const semOp = linhas.filter(l => !lerOps(l.opsTexto).length).length;
     if (semOp && !confirm(`${semOp} corrida(s) sem OP. Reservar assim mesmo?`)) return false;
@@ -170,10 +198,9 @@ function reservarCorridas() {
         fs: '', ops: lerOps(l.opsTexto), temperatura: '',
         retornos: [], manuais: [], materiais: {}, carga: 0, estimado: {}, real: {}, lab: {}, retornoGerado: '', obs: '',
       })));
-      const ct = cfg().contadores || {};
-      if (ult.anual >= (+ct.anual || 0)) await banco.salvar(COL.config, 'liga', { ...cfg(), contadores: { anual: ult.anual, refratario: ult.refratario } });
+      if (!futuro) await avancarContadores(anoC, ult.anual, ult.refratario);
     } catch (e) { aviso('Erro ao reservar: ' + e.message, 'erro'); return false; }
-    aviso(linhas.length === 1 ? `Corrida ${linhas[0].refratario} / ${linhas[0].anual} reservada.` : `${linhas.length} corridas reservadas: ${linhas[0].refratario} / ${linhas[0].anual} a ${ult.refratario} / ${ult.anual}.`);
+    aviso((linhas.length === 1 ? `Corrida ${nome(linhas[0])} (${anoC}) reservada.` : `${linhas.length} corridas de ${anoC} reservadas: ${nome(linhas[0])} a ${nome(ult)}.`) + (futuro ? ' O refratário é preenchido quando a carga for lançada.' : ''));
   }
 }
 
