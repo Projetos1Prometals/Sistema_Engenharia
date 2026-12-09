@@ -3,19 +3,19 @@
 //  Clientes e modelos por planilha (Excel/CSV/colado), IPs de cliente da
 //  Instrução de Processo e a saída em planilha (.xlsx) ou cópia (.json).
 // =====================================================================
-import * as banco from '../../comum/banco.js?v=2.1.6';
-import { aviso, janela, esc, fmtData, icone, hoje, baixarArquivo } from '../../comum/casca.js?v=2.1.6';
-import { fmtDataHora } from '../folha_devolucao.js?v=2.1.6';
-import { sessaoInstrucao, lerIPs, emailInstrucao, sairInstrucao, temSessaoGuardada } from '../instrucao.js?v=2.1.6';
-import { modeloDaIP, ipsParaTrazer, importarIPs, textoResultado, textoSemIP, mudouAlgo, modelosSemIP, janelaLoginInstrucao, sincronizarAuto } from '../sincronizar_ip.js?v=2.1.6';
+import * as banco from '../../comum/banco.js?v=2.1.7';
+import { aviso, janela, esc, fmtData, icone, hoje, baixarArquivo } from '../../comum/casca.js?v=2.1.7';
+import { fmtDataHora } from '../folha_devolucao.js?v=2.1.7';
+import { sessaoInstrucao, lerIPs, emailInstrucao, sairInstrucao, temSessaoGuardada } from '../instrucao.js?v=2.1.7';
+import { modeloDaIP, ipsParaTrazer, importarIPs, textoResultado, textoSemIP, mudouAlgo, modelosSemIP, janelaLoginInstrucao, sincronizarAuto } from '../sincronizar_ip.js?v=2.1.7';
 import {
   CAMPOS_IMPORTACAO, autoMapear, paraData, textoCelula, arrumarCep, arrumarCnpj, separarTitulos,
   lerArquivoPlanilha, lerTextoColado, montarXlsx, norm, digitos,
-} from '../planilha.js?v=2.1.6';
+} from '../planilha.js?v=2.1.7';
 import {
   S, C, ED, COL, STATUS, DEV_STATUS, EV, iniciarTela, mostrar, registrarAcoes, redesenhar,
   cli, prefixo, autorDe, novoId, agoraISO, proximoCodigo, semMeta, eventosOrdenados,
-} from '../base_mcli.js?v=2.1.6';
+} from '../base_mcli.js?v=2.1.7';
 
 // e-mail do login da Instrução guardado neste navegador ('' = não conectado)
 let ipConta = '';

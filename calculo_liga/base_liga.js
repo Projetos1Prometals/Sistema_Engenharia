@@ -5,11 +5,11 @@
 //  Telas: corridas/, ficha_corrida/, amostras_dia/, retornos/, ligas_normas/,
 //  sucatas_ferroligas/ e sistema/configuracoes/.
 // =====================================================================
-import * as banco from '../comum/banco.js?v=2.1.6';
-import { montar, esc, fmt, podeEditar, podeVer, modoLeitura, semAcesso, aviso, endereco } from '../comum/casca.js?v=2.1.6';
-import { COL, acharLiga, saldos, normLiga, anoCorrida, corridaPrevista } from './calculo.js?v=2.1.6';
-import { LIGAS_INICIAIS, MATERIAIS_INICIAIS, CONFIG_INICIAL } from './dados_iniciais.js?v=2.1.6';
-import { corPadrao } from './etiquetas_amostras.js?v=2.1.6';
+import * as banco from '../comum/banco.js?v=2.1.7';
+import { montar, esc, fmt, podeEditar, podeVer, modoLeitura, semAcesso, aviso, endereco } from '../comum/casca.js?v=2.1.7';
+import { COL, acharLiga, saldos, normLiga, anoCorrida, corridaPrevista } from './calculo.js?v=2.1.7';
+import { LIGAS_INICIAIS, MATERIAIS_INICIAIS, CONFIG_INICIAL } from './dados_iniciais.js?v=2.1.7';
+import { corPadrao } from './etiquetas_amostras.js?v=2.1.7';
 
 // ---------------------------------------------------------------------
 // Estado (dados que chegam do banco)
