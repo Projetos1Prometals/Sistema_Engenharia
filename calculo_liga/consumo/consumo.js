@@ -4,9 +4,9 @@
 //  semana (segunda a domingo), mês ou ano. Mesmas colunas da planilha de controle.
 //  Conta só o que entra no forno: retorno = Solicitado (a recarga não entra).
 // =====================================================================
-import { esc, fmtKg, fmtData, icone, aviso, filtroDaTela } from '../../comum/casca.js?v=2.1.3';
-import { mesmaLiga, numeroCorrida } from '../calculo.js?v=2.1.3';
-import { S, C, optLigas, url, iniciarTela, aoMudarDados } from '../base_liga.js?v=2.1.3';
+import { esc, fmtKg, fmtData, icone, aviso, filtroDaTela } from '../../comum/casca.js?v=2.1.4';
+import { mesmaLiga, numeroCorrida, corridaPrevista } from '../calculo.js?v=2.1.4';
+import { S, C, optLigas, url, iniciarTela, aoMudarDados } from '../base_liga.js?v=2.1.4';
 
 const anoAtual = String(new Date().getFullYear());
 const f = filtroDaTela('consumo', { por: 'mes', ano: anoAtual, liga: '', planilha: true });
@@ -90,7 +90,7 @@ function desenhar() {
 
   function atualizar() {
     // corridas que entram (liga, planilha) com data
-    const base = S.corridas.filter(c => (f.planilha || c.origem !== 'planilha') && (!f.liga || mesmaLiga(S.ligas, c.liga, f.liga)));
+    const base = S.corridas.filter(c => !corridaPrevista(c) && (f.planilha || c.origem !== 'planilha') && (!f.liga || mesmaLiga(S.ligas, c.liga, f.liga)));
     const semData = base.filter(c => !dataUTC(c.data)).length;
     const anos = [...new Set(base.map(c => String(c.data || '').slice(0, 4)).filter(a => /^\d{4}$/.test(a)))].sort().reverse();
     if (!anos.includes(anoAtual)) anos.unshift(anoAtual);

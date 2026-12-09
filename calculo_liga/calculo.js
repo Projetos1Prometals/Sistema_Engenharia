@@ -146,8 +146,14 @@ export function codigoRetornoDaCorrida(c, nomeLiga) {
   return `${c.refratario ?? ''}-${c.anual ?? ''}-${siglaLiga(nomeLiga || c.liga || '')}`.replace(/^-+|-+$/g, '');
 }
 
+// Ano da corrida: o da data ou, na prevista sem data, o gravado em "ano"
+export const anoCorrida = c => String((c && c.data) || '').slice(0, 4) || (c && c.ano ? String(c.ano) : '');
+// Corrida prevista (reservada para o pedido: número e OPs, sem carga ainda). Não gera retorno, não entra
+// nas amostras do dia nem no consumo; vira corrida normal quando a carga é lançada.
+export const corridaPrevista = c => !!c && c.origem !== 'planilha' && !(+c.carga > 0);
+
 export function idCorrida(c) {
-  const ano = String(c.data || '').slice(0, 4) || String(new Date().getFullYear());
+  const ano = anoCorrida(c) || String(new Date().getFullYear());
   return `${ano}-${String(c.anual).padStart(3, '0')}`;
 }
 
@@ -158,6 +164,7 @@ export function statusCorrida(c, liga, retornoGerado) {
   if (c.origem === 'planilha' && !temAnalise(c.real)) {
     return { cod: 'historico', texto: 'Histórico', cls: 'neutro', real, fora: conferir(real, liga) };
   }
+  if (!real && corridaPrevista(c)) return { cod: 'prevista', texto: 'Prevista', cls: 'neutro', real: null, fora: [] };
   if (!real) return { cod: 'aguardando', texto: 'Aguardando análise', cls: 'alerta', real: null, fora: [] };
   const fora = conferir(real, liga);
   return fora.length

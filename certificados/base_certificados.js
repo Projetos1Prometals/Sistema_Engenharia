@@ -8,13 +8,13 @@
 //  (corrida, material, OP da liga e análise do laboratório já preenchidos)
 //  e a conferência usa as normas de "Ligas e normas".
 // =====================================================================
-import * as banco from '../comum/banco.js?v=2.1.3';
-import { montar, aviso, esc, fmtData, podeEditar, podeVer, semAcesso, endereco, ir } from '../comum/casca.js?v=2.1.3';
-import { COL as COL_LIGA, acharLiga, numeroCorrida, temAnalise, ELEMENTOS, ELEMENTOS_LAB_EXTRA } from '../calculo_liga/calculo.js?v=2.1.3';
-import { criarCertificadosAuto, codigoRetornoDoCert as codigoRetornoDoCertAuto } from './auto.js?v=2.1.3';
+import * as banco from '../comum/banco.js?v=2.1.4';
+import { montar, aviso, esc, fmtData, podeEditar, podeVer, semAcesso, endereco, ir } from '../comum/casca.js?v=2.1.4';
+import { COL as COL_LIGA, acharLiga, numeroCorrida, temAnalise, ELEMENTOS, ELEMENTOS_LAB_EXTRA } from '../calculo_liga/calculo.js?v=2.1.4';
+import { criarCertificadosAuto, codigoRetornoDoCert as codigoRetornoDoCertAuto } from './auto.js?v=2.1.4';
 import {
   QALL, clone, parseNum, upgradeCert, certHTML, unidadesProdutos, produtosParte, rotuloPagina, certContinuacao,
-} from './folha_certificado.js?v=2.1.3';
+} from './folha_certificado.js?v=2.1.4';
 
 export const COL = { certs: 'eng_certificados' };
 export const CFG_ID = 'certificado';                       // eng_config/certificado → { assinatura }

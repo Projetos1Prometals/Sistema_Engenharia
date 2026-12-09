@@ -5,11 +5,11 @@
 //  Telas: corridas/, ficha_corrida/, amostras_dia/, retornos/, ligas_normas/,
 //  sucatas_ferroligas/ e sistema/configuracoes/.
 // =====================================================================
-import * as banco from '../comum/banco.js?v=2.1.3';
-import { montar, esc, fmt, podeEditar, podeVer, modoLeitura, semAcesso, aviso, endereco } from '../comum/casca.js?v=2.1.3';
-import { COL, acharLiga, saldos, normLiga } from './calculo.js?v=2.1.3';
-import { LIGAS_INICIAIS, MATERIAIS_INICIAIS, CONFIG_INICIAL } from './dados_iniciais.js?v=2.1.3';
-import { corPadrao } from './etiquetas_amostras.js?v=2.1.3';
+import * as banco from '../comum/banco.js?v=2.1.4';
+import { montar, esc, fmt, podeEditar, podeVer, modoLeitura, semAcesso, aviso, endereco } from '../comum/casca.js?v=2.1.4';
+import { COL, acharLiga, saldos, normLiga, anoCorrida } from './calculo.js?v=2.1.4';
+import { LIGAS_INICIAIS, MATERIAIS_INICIAIS, CONFIG_INICIAL } from './dados_iniciais.js?v=2.1.4';
+import { corPadrao } from './etiquetas_amostras.js?v=2.1.4';
 
 // ---------------------------------------------------------------------
 // Estado (dados que chegam do banco)
@@ -31,6 +31,12 @@ export const corDaLiga = nome => { const l = ligaDe(nome); return (l && l.cor) |
 export const sucatas = () => S.materiais.filter(m => m.tipo === 'sucata');
 export const ferroligas = () => S.materiais.filter(m => m.tipo !== 'sucata');
 export function semMeta(o) { const x = { ...o }; delete x.id; delete x._em; delete x._por; return x; }
+// Próximos números de corrida (nova corrida e "Reservar corridas"): anual = maior do ano + 1; refratário = contador + 1
+export function proximosNumeros() {
+  const c = cfg().contadores || {}, ano = String(new Date().getFullYear());
+  const maxAnual = Math.max(+c.anual || 0, ...S.corridas.filter(x => anoCorrida(x) === ano).map(x => +x.anual || 0));
+  return { anual: maxAnual + 1, refratario: (+c.refratario || 0) + 1 };
+}
 
 // Endereço de uma tela do módulo: url('ficha_corrida', { id }) → calculo_liga/ficha_corrida/index.html?id=…
 export const url = (tela, params) => endereco(tela === 'configuracoes' ? 'sistema/configuracoes' : 'calculo_liga/' + tela, params);

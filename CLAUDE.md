@@ -26,7 +26,7 @@ em português. Visão geral e passo a passo de instalação: `LEIA-ME.md`.
 
 ## Versão (cache do navegador)
 - **Um número só** para tudo: `VERSAO` em `comum/casca.js` = o `?v=` de **todos** os `import`, `<script>` e `<link>`
-  (hoje 2.1.3). Ao mudar qualquer .js/.css, suba a versão em todos de uma vez
+  (hoje 2.1.4). Ao mudar qualquer .js/.css, suba a versão em todos de uma vez
   (`sed -i -E "s/\?v=[0-9]+\.[0-9]+\.[0-9]+/?v=X.Y.Z/g"` nos .js/.html), para o navegador não misturar arquivos novos com
   antigos do cache (e `casca.js`/`banco.js` não virarem duas cópias, o que quebra o acesso carregado).
 
@@ -51,8 +51,17 @@ Cada item de `corrida.retornos` é `{ codigo, kg, recarga }`:
   apagar o Solicitado volta ao automático). Aviso em vermelho se Solicitado + Recarga passar do disponível.
 - Ex.: retorno com 370 kg, recarga 80 → Solicitado 290; a carga soma 290; o saldo final é 0.
 
+### Corridas previstas (pedido do usuário, 2026-12-09)
+- Corrida do sistema **sem carga** = prevista (`corridaPrevista()` em `calculo.js`; não há campo gravado, sai da carga). Serve para
+  reservar número e OPs antes de fundir (cliente que quer rastreio na peça). Status "Prevista" (não conta em Aguardando análise),
+  chip/KPI "Previstas" na lista; a data pode ficar em branco (`ano` gravado; `anoCorrida()`); **não** gera retorno
+  (nem pelo botão); fora das Amostras do dia e do Consumo. Lançada a carga e salva, vira corrida normal e o retorno é criado.
+- Botão **"Reservar corridas"** (lista de Corridas): liga, quantidade, data opcional e OPs por linha (1ª OP preenche em sequência;
+  colar coluna do Excel); cria as previstas com os próximos nº anual e refratário (`proximosNumeros()` em `base_liga.js`) e
+  atualiza os contadores.
+
 ### Retorno automático (`retornoAutomatico()` em `ficha_corrida/ficha_corrida.js`)
-- Toda corrida **do sistema** (não as importadas) gera/atualiza o seu retorno ao ser salva: código
+- Toda corrida **do sistema** (não as importadas e não as previstas) gera/atualiza o seu retorno ao ser salva: código
   `ref-anual-LIGA` (liga com sigla entre parênteses usa só a sigla: "A-532 (FB)" → `34-227-FB`, `siglaLiga()`), `kgVerificado` 0 até pesar (tela Retornos, filtro "Sem peso"), análise = lida do PDF
   do laboratório **no retorno** (vale mais que `corrida.real`, que só existe nas corridas antigas importadas), `auto: true`, `corridaId`. O código fica em `corrida.retornoGerado`.
 - A ficha da corrida **não** tem mais o quadro do laboratório (a corrida sai antes do resultado): ficou só "Retorno e certificado". Status, tabela Norma × composição, boletim e certificado usam a análise do retorno gerado e, sem ela, `corrida.real`.

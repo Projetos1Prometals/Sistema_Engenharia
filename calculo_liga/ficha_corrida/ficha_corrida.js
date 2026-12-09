@@ -3,13 +3,13 @@
 //  (equivalente à aba PREENCHIMENTO + boletim + laboratório)
 //  ?id=<id da corrida>; sem id = nova corrida.
 // =====================================================================
-import * as banco from '../../comum/banco.js?v=2.1.3';
-import { definirTrilha, aviso, janela, esc, num, fmt, fmtKg, hoje, icone, podeEditar, endereco, parametro, ir } from '../../comum/casca.js?v=2.1.3';
+import * as banco from '../../comum/banco.js?v=2.1.4';
+import { definirTrilha, aviso, janela, esc, num, fmt, fmtKg, hoje, icone, podeEditar, endereco, parametro, ir } from '../../comum/casca.js?v=2.1.4';
 import {
   ELEMENTOS, ELEMENTOS_LAB_EXTRA, COL, mesmaLiga, calcular, situacaoElemento, numeroCorrida, codigoRetornoDaCorrida, idCorrida,
-  lerOps, temAnalise, normLiga, baixaDoRetorno,
-} from '../calculo.js?v=2.1.3';
-import { S, C, ED, cfg, ligaDe, sucatas, ferroligas, semMeta, ent, entNum, optLigas, fmtComp, url, iniciarTela, aoMudarDados } from '../base_liga.js?v=2.1.3';
+  lerOps, temAnalise, normLiga, baixaDoRetorno, anoCorrida,
+} from '../calculo.js?v=2.1.4';
+import { S, C, ED, cfg, proximosNumeros, ligaDe, sucatas, ferroligas, semMeta, ent, entNum, optLigas, fmtComp, url, iniciarTela, aoMudarDados } from '../base_liga.js?v=2.1.4';
 
 let editor = null;     // corrida aberta: { id, d (rascunho), sujo }
 iniciarTela({
@@ -23,10 +23,9 @@ iniciarTela({
 window.addEventListener('beforeunload', e => { if (editor && editor.sujo) { e.preventDefault(); e.returnValue = ''; } });
 
 function rascunhoNovo() {
-  const c = cfg().contadores || {};
-  const maxAnual = Math.max(+c.anual || 0, ...S.corridas.filter(x => String(x.data || '').startsWith(String(new Date().getFullYear()))).map(x => +x.anual || 0));
+  const { anual, refratario } = proximosNumeros();
   return {
-    data: hoje(), anual: maxAnual + 1, refratario: (+c.refratario || 0) + 1,
+    data: hoje(), anual, refratario,
     liga: '', fs: '', opsTexto: '', temperatura: '',
     retornos: [linhaRetVazia()], manuais: [], materiais: {},
     real: {}, lab: {}, obs: '', retornoGerado: '',
@@ -85,6 +84,7 @@ function paginaCorrida(id) {
     ${!ed.importada ? '' : orig.controle && !temAnalise(orig.estimadoPlanilha)
       ? `<div class="faixa lar nao-imprimir">Corrida importada da planilha Controle de Corrida (aba ${esc(orig.controle.aba)}, linha ${esc(orig.controle.linha)}). Essa planilha não tem a composição estimada${orig.controle.total ? `; total na planilha ${fmtKg(orig.controle.total)} kg${orig.controle.recarga ? ` (com ${fmtKg(orig.controle.recarga)} kg de recarga)` : ''}` : ''}.</div>`
       : `<div class="faixa lar nao-imprimir">Corrida importada da planilha. A composição das entradas manuais não ficou salva na planilha, por isso o estimado mostrado é o que a planilha calculou na época.${orig.controle ? ` Completada com a planilha Controle de Corrida (aba ${esc(orig.controle.aba)}, linha ${esc(orig.controle.linha)}).` : ''}</div>`}
+    <div class="nao-imprimir" id="faixaPrevista"></div>
     <div class="nao-imprimir" id="ficha">
       <div class="cartao"><h2>Dados de produção</h2><div class="corpo"><div class="linha-campos">
         <label class="campo">Liga<select class="ent" data-f="liga">${optLigas(d.liga)}</select></label>
@@ -284,6 +284,7 @@ function paginaCorrida(id) {
     if (max && carga > max) { cls = 'alto'; msg = `Acima do máximo (${fmtKg(max)} kg)`; }
     else if (min && carga < min) { cls = 'baixo'; msg = `Abaixo do mínimo (${fmtKg(min)} kg)`; }
     if (!carga) { cls = ''; msg = 'Informe retornos, sucatas e ligas'; }
+    C.querySelector('#faixaPrevista').innerHTML = ed.importada || carga ? '' : `<div class="faixa lar"><b>Corrida prevista</b> (ainda sem carga): ela já reserva o número e as OPs do pedido. A data pode ficar em branco. O retorno só é criado quando a carga for lançada e a corrida salva; até lá ela não entra nas amostras do dia nem no consumo.</div>`;
     C.querySelector('#cargaBox').innerHTML = `<span>Carga do forno</span><b class="num">${fmtKg(carga) || '0'} <small>kg</small></b><em class="${cls ? 'st-' + cls : ''}">${msg}</em>`;
 
     // Avisos sobre os retornos
@@ -321,14 +322,16 @@ function paginaCorrida(id) {
     const n = normalizar(d);
     if (!n.liga) return aviso('Escolha a liga.', 'erro');
     if (!n.anual) return aviso('Informe o nº anual da corrida.', 'erro');
-    if (!n.data) return aviso('Informe a data.', 'erro');
     const calc = calcAtual();
-    const novoId = ed.id || idCorrida(n);
-    if (!ed.id && S.corridas.some(c => c.id === novoId)) return aviso(`Já existe a corrida anual ${n.anual} em ${n.data.slice(0, 4)}. Confira o número.`, 'erro');
+    const prevista = !ed.importada && !(calc.carga > 0);   // sem carga: corrida prevista (data opcional, sem retorno)
+    if (!n.data && !prevista) return aviso('Informe a data.', 'erro');
+    const ano = n.data ? +n.data.slice(0, 4) : (+anoCorrida(orig) || new Date().getFullYear());
+    const novoId = ed.id || idCorrida({ ...n, ano });
+    if (!ed.id && S.corridas.some(c => c.id === novoId)) return aviso(`Já existe a corrida anual ${n.anual} em ${ano}. Confira o número.`, 'erro');
     const liga = ligaDe(n.liga);
     const dados = {
       origem: ed.importada ? 'planilha' : 'sistema',
-      data: n.data, ano: +n.data.slice(0, 4), anual: n.anual, refratario: n.refratario,
+      data: n.data || '', ano, anual: n.anual, refratario: n.refratario,
       liga: liga ? liga.nome : n.liga, ligaId: liga ? liga.id : normLiga(n.liga),
       fs: (n.fs || '').trim(), ops: n.ops, temperatura: n.temperatura,
       retornos: n.retornos, manuais: n.manuais, materiais: n.materiais,
@@ -339,7 +342,7 @@ function paginaCorrida(id) {
       dados.estimadoPlanilha = orig.estimadoPlanilha || {}; dados.anualInferido = orig.anualInferido; dados.ligaPlanilha = orig.ligaPlanilha; dados.opsTexto = orig.opsTexto;
       if (orig.controle) dados.controle = orig.controle;   // o que veio da planilha Controle de Corrida
     }
-    if (!ed.importada) { dados.retornoGerado = d.retornoGerado = retornoAutomatico(n, liga, novoId, ed.retornoOpc); ed.retornoOpc = null; }
+    if (!ed.importada && !prevista) { dados.retornoGerado = d.retornoGerado = retornoAutomatico(n, liga, novoId, ed.retornoOpc); ed.retornoOpc = null; }
     banco.salvar(COL.corridas, novoId, dados).catch(e => aviso('Erro ao salvar: ' + e.message, 'erro'));
     // Atualiza os contadores se esta é a corrida mais recente
     const ct = cfg().contadores || {};
@@ -349,7 +352,7 @@ function paginaCorrida(id) {
     ed.sujo = false;
     const eraNova = !ed.id;
     ed.id = novoId;
-    aviso('Corrida ' + numeroCorrida(n) + ' salva.');
+    aviso('Corrida ' + numeroCorrida(n) + (prevista ? ' salva como prevista (sem carga, sem retorno).' : ' salva.'));
     if (eraNova) { editor = null; history.replaceState(null, '', url('ficha_corrida', { id: novoId })); setTimeout(() => paginaCorrida(novoId), 50); }
     else atualizarTitulo();
   }
@@ -366,6 +369,7 @@ function paginaCorrida(id) {
 
   function gerarRetorno() {
     if (!ed.id) return aviso('Salve a corrida antes de gerar o retorno.', 'erro');
+    if (!ed.importada && !(calcAtual().carga > 0)) return aviso('Corrida prevista: lance a carga antes de gerar o retorno.', 'erro');
     const n = normalizar(d);
     const liga = ligaDe(n.liga);
     const codigoPadrao = d.retornoGerado || codigoRetornoDaCorrida(n, liga ? liga.nome : n.liga);
