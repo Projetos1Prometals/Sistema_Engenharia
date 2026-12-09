@@ -26,7 +26,7 @@ em português. Visão geral e passo a passo de instalação: `LEIA-ME.md`.
 
 ## Versão (cache do navegador)
 - **Um número só** para tudo: `VERSAO` em `comum/casca.js` = o `?v=` de **todos** os `import`, `<script>` e `<link>`
-  (hoje 2.1.7). Ao mudar qualquer .js/.css, suba a versão em todos de uma vez
+  (hoje 2.1.9). Ao mudar qualquer .js/.css, suba a versão em todos de uma vez
   (`sed -i -E "s/\?v=[0-9]+\.[0-9]+\.[0-9]+/?v=X.Y.Z/g"` nos .js/.html), para o navegador não misturar arquivos novos com
   antigos do cache (e `casca.js`/`banco.js` não virarem duas cópias, o que quebra o acesso carregado).
 
@@ -35,9 +35,14 @@ em português. Visão geral e passo a passo de instalação: `LEIA-ME.md`.
 - Telas: `corridas/`, `ficha_corrida/` (ficha + boletim impresso `htmlBoletim` + `retornoAutomatico()`), `amostras_dia/`,
   `retornos/`, `consumo/`, `ligas_normas/`, `sucatas_ferroligas/`.
 - **Consumo de materiais** (`consumo/`, pedido do usuário, 2026-12-03; permissão = `corridas`, item `consumo` no menu): soma
-  por semana (segunda a domingo, nº ISO), mês ou ano o retorno (Solicitado; a recarga não entra), cada sucata e cada ferroliga
+  por **mês ou ano** (a semana saiu a pedido do usuário, 2026-12-09) o retorno (Solicitado; a recarga não entra), cada sucata e cada ferroliga
   (`corrida.materiais`), entrada manual e carga total. Filtros: ano, liga, incluir corridas da planilha. Só mostra colunas
-  de material usado; clique na linha abre as corridas do período; "Copiar para o Excel" (texto com tabulação). Configurações do módulo: `sistema/configuracoes/` (usa `base_liga.js`).
+  de material usado; clique na linha abre as corridas do período; "Copiar para o Excel" (texto com tabulação).
+  **Gráfico** (`desenharGrafico()`, SVG feito à mão, sem biblioteca): colunas empilhadas por período, do mais antigo à esquerda
+  (ano escolhido = os 12 meses), ordem fixa Retorno · Sucata · Ferroligas · Entrada manual, cores `--g1..--g4` em `consumo.css`
+  (paleta categórica de referência, passo do modo escuro e do claro); dica ao passar o mouse; clique na coluna abre as corridas.
+- Listas de Corridas e de Retornos: em sequência do nº da corrida (ano, nº anual, maior primeiro). O retorno usa a corrida
+  ligada ou, nos da planilha, a de mesmo nº refratário + anual. Configurações do módulo: `sistema/configuracoes/` (usa `base_liga.js`).
 
 ### Regra da recarga do retorno
 Cada item de `corrida.retornos` é `{ codigo, kg, recarga }`:

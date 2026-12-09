@@ -1,15 +1,17 @@
 // =====================================================================
 //  calculo_liga/consumo/consumo.js — tela Consumo de materiais
 //  Quanto se usou de retorno, sucata e ferroligas nas corridas, somado por
-//  semana (segunda a domingo), mês ou ano. Mesmas colunas da planilha de controle.
+//  mês ou ano (a semana saiu a pedido do usuário, 2026-12-09), com gráfico.
+//  Mesmas colunas da planilha de controle.
 //  Conta só o que entra no forno: retorno = Solicitado (a recarga não entra).
 // =====================================================================
-import { esc, fmtKg, fmtData, icone, aviso, filtroDaTela } from '../../comum/casca.js?v=2.1.7';
-import { mesmaLiga, numeroCorrida, corridaPrevista } from '../calculo.js?v=2.1.7';
-import { S, C, optLigas, url, iniciarTela, aoMudarDados } from '../base_liga.js?v=2.1.7';
+import { esc, fmtKg, fmtData, icone, aviso, filtroDaTela } from '../../comum/casca.js?v=2.1.9';
+import { mesmaLiga, numeroCorrida, corridaPrevista } from '../calculo.js?v=2.1.9';
+import { S, C, optLigas, url, iniciarTela, aoMudarDados } from '../base_liga.js?v=2.1.9';
 
 const anoAtual = String(new Date().getFullYear());
 const f = filtroDaTela('consumo', { por: 'mes', ano: anoAtual, liga: '', planilha: true });
+if (f.por !== 'ano') f.por = 'mes';   // filtro lembrado da versão com semana
 iniciarTela({ tela: 'corridas', menu: 'consumo', trilha: ['Cálculo de Liga', 'Consumo de materiais'], desenhar });
 
 const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
@@ -21,18 +23,7 @@ function dataUTC(iso) {
   const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
   return m ? new Date(Date.UTC(+m[1], +m[2] - 1, +m[3])) : null;
 }
-const isoDe = d => `${d.getUTCFullYear()}-${dd(d.getUTCMonth() + 1)}-${dd(d.getUTCDate())}`;
-// Semana de segunda a domingo; nº da semana pela ISO 8601 (a semana é do ano em que cai a quinta-feira)
-function semana(d) {
-  const seg = new Date(d); seg.setUTCDate(d.getUTCDate() - (d.getUTCDay() + 6) % 7);
-  const dom = new Date(seg); dom.setUTCDate(seg.getUTCDate() + 6);
-  const qui = new Date(seg); qui.setUTCDate(seg.getUTCDate() + 3);
-  const n = Math.floor((qui - Date.UTC(qui.getUTCFullYear(), 0, 1)) / 864e5 / 7) + 1;
-  const curta = x => `${dd(x.getUTCDate())}/${dd(x.getUTCMonth() + 1)}`;
-  return { chave: isoDe(seg), rotulo: `Semana ${n}`, sub: `${curta(seg)} a ${curta(dom)}/${dom.getUTCFullYear()}` };
-}
 function periodo(d, por) {
-  if (por === 'semana') return semana(d);
   if (por === 'mes') return { chave: `${d.getUTCFullYear()}-${dd(d.getUTCMonth() + 1)}`, rotulo: `${MESES[d.getUTCMonth()]}/${d.getUTCFullYear()}`, sub: '' };
   return { chave: String(d.getUTCFullYear()), rotulo: String(d.getUTCFullYear()), sub: '' };
 }
@@ -55,7 +46,7 @@ const vazio = () => ({ corridas: 0, retorno: 0, manual: 0, kg: {} });
 function desenhar() {
   C.innerHTML = `
     <div class="cab">
-      <div class="cresce"><h1 class="titulo">Consumo de materiais</h1><p class="sub">Quanto foi usado de retorno, sucata e ferroligas nas corridas, por semana, mês ou ano. Conta o que entrou no forno (a recarga do retorno não entra).</p></div>
+      <div class="cresce"><h1 class="titulo">Consumo de materiais</h1><p class="sub">Quanto foi usado de retorno, sucata e ferroligas nas corridas, por mês ou ano. Conta o que entrou no forno (a recarga do retorno não entra).</p></div>
       <button class="btn nao-imprimir" id="btCopiar" title="Copia a tabela para colar no Excel">${icone('documento')} Copiar para o Excel</button>
       <button class="btn nao-imprimir" id="btImprimir">${icone('impressora')} Imprimir</button>
     </div>
@@ -66,6 +57,7 @@ function desenhar() {
       <label style="display:flex;gap:6px;align-items:center;font-size:13px" title="Corridas antigas, trazidas das planilhas (Banco de dados e Controle Corrida)"><input type="checkbox" id="fPlan" ${f.planilha ? 'checked' : ''}> Incluir corridas importadas da planilha</label>
     </div></div>
     <div class="kpis" id="kpis"></div>
+    <div class="cartao"><h2 id="tituloGraf">Consumo por mês (kg)</h2><div class="corpo"><div id="legenda" class="graf-legenda"></div><div id="grafico" class="graf-consumo"></div></div></div>
     <div class="cartao"><div class="tab-wrap" id="tabela"></div></div>
     <p class="mut" id="rodape" style="font-size:12.5px"></p>`;
   const aberto = new Set();   // períodos com as corridas abertas embaixo
@@ -95,7 +87,7 @@ function desenhar() {
     const anos = [...new Set(base.map(c => String(c.data || '').slice(0, 4)).filter(a => /^\d{4}$/.test(a)))].sort().reverse();
     if (!anos.includes(anoAtual)) anos.unshift(anoAtual);
 
-    C.querySelector('#chips').innerHTML = [['semana', 'Semana'], ['mes', 'Mês'], ['ano', 'Ano']]
+    C.querySelector('#chips').innerHTML = [['mes', 'Mês'], ['ano', 'Ano']]
       .map(([k, t]) => `<button class="ficha ${f.por === k ? 'sel' : ''}" data-por="${k}">Por ${t.toLowerCase()}</button>`).join('');
     const selAno = C.querySelector('#fAno');
     selAno.innerHTML = `<option value="">Todos os anos</option>` + anos.map(a => `<option ${a === f.ano ? 'selected' : ''}>${a}</option>`).join('');
@@ -127,7 +119,7 @@ function desenhar() {
     const somaDe = (s, mats) => mats.reduce((a, m) => a + (s.kg[m.id] || 0), 0);
 
     // KPIs do que está filtrado
-    const nomePer = n => ({ semana: ['semana', 'semanas'], mes: ['mês', 'meses'], ano: ['ano', 'anos'] })[f.por][n === 1 ? 0 : 1];
+    const nomePer = n => ({ mes: ['mês', 'meses'], ano: ['ano', 'anos'] })[f.por][n === 1 ? 0 : 1];
     C.querySelector('#kpis').innerHTML =
       `<div class="kpi"><b>${total.corridas}</b><span>Corridas${lista.length ? ` em ${lista.length} ${nomePer(lista.length)}` : ''}</span></div>` +
       `<div class="kpi verde"><b>${fmtKg(total.retorno) || '0'}</b><span>Kg de retorno</span></div>` +
@@ -142,7 +134,7 @@ function desenhar() {
       + (temManual ? `<td class="dir num sep">${v(s.manual)}</td>` : '')
       + `<td class="dir num sep"><b>${v(cargaDe(s))}</b></td>`;
     const th = m => `<th class="mat" title="${esc(m.mp || '')}">${esc(m.nome)}${m.mp ? `<small>${esc(m.mp)}</small>` : ''}</th>`;
-    const rotPer = { semana: 'Semana', mes: 'Mês', ano: 'Ano' }[f.por];
+    const rotPer = { mes: 'Mês', ano: 'Ano' }[f.por];
 
     C.querySelector('#tabela').innerHTML = !lista.length
       ? `<div class="vazio">Nenhuma corrida ${f.ano ? 'em ' + esc(f.ano) : ''}${f.liga ? ' da liga ' + esc(f.liga) : ''}.</div>`
@@ -162,7 +154,8 @@ function desenhar() {
         </tbody>
         <tfoot><tr><td>Total</td>${celulas(total)}</tr></tfoot></table>`;
     C.querySelector('#rodape').textContent = (semData ? `${semData} corrida(s) sem data não entram na conta. ` : '')
-      + 'Clique numa linha para ver as corridas daquele período. Semana = segunda a domingo.';
+      + 'Clique numa linha (ou numa coluna do gráfico) para ver as corridas daquele período.';
+    desenharGrafico(lista, { suc, lig, temManual, somaDe });
 
     // texto para o Excel (separado por tabulação, números com vírgula)
     const n = x => (x ? String(Math.round(x * 10) / 10).replace('.', ',') : '0');
@@ -170,6 +163,92 @@ function desenhar() {
     const linha = (rot, s) => [rot, s.corridas, n(s.retorno), ...suc.map(m => n(s.kg[m.id])), ...lig.map(m => n(s.kg[m.id])), ...(temManual ? [n(s.manual)] : []), n(cargaDe(s))].join('\t');
     copiar = [cab.join('\t'), ...lista.map(g => linha(g.rotulo + (g.sub ? ' (' + g.sub + ')' : ''), g.soma)), linha('Total', total)].join('\n');
   }
+  // ---------- gráfico: colunas empilhadas por período (retorno, sucata, ferroligas, entrada manual) ----------
+  let ultimoGraf = null;
+  function desenharGrafico(lista, ctx) {
+    ultimoGraf = [lista, ctx];
+    const { suc, lig, temManual, somaDe } = ctx;
+    const el = C.querySelector('#grafico'), leg = C.querySelector('#legenda');
+    C.querySelector('#tituloGraf').textContent = f.por === 'mes' ? `Consumo por mês${f.ano ? ' — ' + f.ano : ''} (kg)` : 'Consumo por ano (kg)';
+    // ordem fixa das séries (a cor segue o material, não a posição)
+    const series = [
+      { nome: 'Retorno', cor: 'var(--g1)', v: s => s.retorno },
+      { nome: 'Sucata', cor: 'var(--g2)', v: s => somaDe(s, suc) },
+      { nome: 'Ferroligas', cor: 'var(--g3)', v: s => somaDe(s, lig) },
+      ...(temManual ? [{ nome: 'Entrada manual', cor: 'var(--g4)', v: s => s.manual }] : []),
+    ];
+    // períodos seguidos, da esquerda (mais antigo) para a direita; meses sem corrida aparecem vazios
+    const porChave = new Map(lista.map(g => [g.chave, g]));
+    const ks = lista.map(g => g.chave).sort();
+    const chaves = [];
+    if (f.por === 'mes') {
+      if (f.ano) MESES.forEach((_, i) => chaves.push(`${f.ano}-${dd(i + 1)}`));
+      else if (ks.length) {
+        let [a, m] = ks[0].split('-').map(Number); const [a2, m2] = ks[ks.length - 1].split('-').map(Number);
+        while (a < a2 || (a === a2 && m <= m2)) { chaves.push(`${a}-${dd(m)}`); if (++m > 12) { m = 1; a++; } }
+      }
+    } else if (ks.length) for (let a = +ks[0]; a <= +ks[ks.length - 1]; a++) chaves.push(String(a));
+    const rotCurto = k => (f.por === 'ano' ? k : f.ano ? MESES[+k.slice(5) - 1] : `${MESES[+k.slice(5) - 1]}/${k.slice(2, 4)}`);
+    const rotLongo = k => (f.por === 'ano' ? k : `${MESES[+k.slice(5) - 1]}/${k.slice(0, 4)}`);
+    const barras = chaves.map(k => { const g = porChave.get(k), vals = series.map(s => (g ? s.v(g.soma) : 0)); return { k, g, vals, total: vals.reduce((a, b) => a + b, 0) }; });
+    if (!barras.some(b => b.total)) { el.innerHTML = '<div class="vazio">Sem consumo nesse período.</div>'; leg.innerHTML = ''; return; }
+    leg.innerHTML = series.map(s => `<span><i style="background:${s.cor}"></i>${s.nome}</span>`).join('');
+
+    const W = Math.max(320, el.clientWidth || 900), H = 280, m = { l: 64, r: 10, t: 12, b: 30 };
+    const max = Math.max(...barras.map(b => b.total));
+    const bruto = max / 4, pot = 10 ** Math.floor(Math.log10(bruto));
+    const passo = [1, 2, 2.5, 5, 10].map(x => x * pot).find(x => x >= bruto);
+    const topo = Math.ceil(max / passo) * passo;
+    const y = v => m.t + (H - m.t - m.b) * (1 - v / topo);
+    const bw = (W - m.l - m.r) / barras.length, larg = Math.max(4, Math.min(56, bw * 0.62));
+    const cadaN = Math.max(1, Math.ceil(barras.length / Math.max(1, Math.floor((W - m.l - m.r) / 44))));
+    let svg = '';
+    for (let v = 0; v <= topo + passo / 1e6; v += passo) {
+      svg += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}" class="${v ? 'g-grade' : 'g-base'}"/>`
+        + `<text x="${m.l - 8}" y="${y(v) + 4}" class="g-eixo" text-anchor="end">${fmtKg(v) || '0'}</text>`;
+    }
+    barras.forEach((b, i) => {
+      const cx = m.l + bw * i + bw / 2, x = cx - larg / 2;
+      const segs = []; let acum = 0;
+      b.vals.forEach((v, j) => { if (v > 0) { segs.push({ j, de: acum, ate: acum + v }); acum += v; } });
+      segs.forEach((s, n) => {
+        const yTopo = y(s.ate), yBase = y(s.de) - (n ? 2 : 0);   // 2 px de folga entre as partes
+        const h = yBase - yTopo; if (h <= 0.3) return;
+        if (n === segs.length - 1) {   // só a ponta de cima da coluna é arredondada
+          const r = Math.min(4, h, larg / 2);
+          svg += `<path d="M${x},${yBase}V${yTopo + r}Q${x},${yTopo} ${x + r},${yTopo}H${x + larg - r}Q${x + larg},${yTopo} ${x + larg},${yTopo + r}V${yBase}Z" fill="${series[s.j].cor}"/>`;
+        } else svg += `<rect x="${x}" y="${yTopo}" width="${larg}" height="${h}" fill="${series[s.j].cor}"/>`;
+      });
+      if (i % cadaN === 0) svg += `<text x="${cx}" y="${H - 10}" class="g-eixo" text-anchor="middle">${esc(rotCurto(b.k))}</text>`;
+      svg += `<rect class="g-alvo" data-i="${i}" x="${m.l + bw * i}" y="${m.t}" width="${bw}" height="${H - m.t - m.b}"/>`;   // área do mouse: a coluna inteira
+    });
+    el.innerHTML = `<svg width="${W}" height="${H}" role="img" aria-label="Gráfico de consumo de materiais (a tabela abaixo tem os mesmos números)">${svg}</svg><div class="g-dica" hidden></div>`;
+    const dica = el.querySelector('.g-dica');
+    el.querySelectorAll('.g-alvo').forEach(a => {
+      const b = barras[+a.dataset.i];
+      a.addEventListener('mouseenter', () => {
+        a.classList.add('ativo');
+        dica.innerHTML = `<b>${esc(rotLongo(b.k))}</b>${b.g ? ` <span class="mut">· ${b.g.soma.corridas} corrida${b.g.soma.corridas === 1 ? '' : 's'}</span>` : ''}`
+          + series.map((s, j) => `<div><i style="background:${s.cor}"></i>${s.nome}<span>${fmtKg(b.vals[j]) || '–'}</span></div>`).join('')
+          + `<div class="tot">Carga total<span>${fmtKg(b.total) || '–'} kg</span></div>`;
+        dica.hidden = false;
+        const ax = +a.getAttribute('x') + bw / 2, dw = dica.offsetWidth;
+        dica.style.left = Math.min(Math.max(0, ax - dw / 2), W - dw) + 'px';
+        dica.style.top = '0px';
+      });
+      a.addEventListener('mouseleave', () => { a.classList.remove('ativo'); dica.hidden = true; });
+      a.addEventListener('click', () => {
+        if (!b.g) return;
+        aberto.add(b.k); atualizar();
+        const tr = C.querySelector(`tr[data-per="${CSS.escape(b.k)}"]`); if (tr) tr.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      });
+    });
+  }
+  if (!window._consumoResize) {
+    window._consumoResize = true;
+    let t; window.addEventListener('resize', () => { clearTimeout(t); t = setTimeout(() => ultimoGraf && desenharGrafico(...ultimoGraf), 150); });
+  }
+
   aoMudarDados(atualizar);
   atualizar();
 }

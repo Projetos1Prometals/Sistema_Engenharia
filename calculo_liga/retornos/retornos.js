@@ -2,12 +2,12 @@
 //  calculo_liga/retornos/retornos.js — tela Retornos
 //  Análise do laboratório (PDF) e saldo de cada retorno.
 // =====================================================================
-import * as banco from '../../comum/banco.js?v=2.1.7';
-import { aviso, janela, esc, num, fmtKg, fmtData, icone, podeEditar, endereco, filtroDaTela } from '../../comum/casca.js?v=2.1.7';
-import { ELEMENTOS, ELEMENTOS_LAB_EXTRA, COL, mesmaLiga, codigoRetornoDaCorrida, temAnalise } from '../calculo.js?v=2.1.7';
-import { lerLaudoOuAvisar } from '../laudo.js?v=2.1.7';
-import { criarCertificadosAuto, codigoRetornoDoCert, COL_CERTS } from '../../certificados/auto.js?v=2.1.7';
-import { S, C, ED, ligaDe, semMeta, ent, entNum, optLigas, fmtComp, url, iniciarTela, aoMudarDados } from '../base_liga.js?v=2.1.7';
+import * as banco from '../../comum/banco.js?v=2.1.9';
+import { aviso, janela, esc, num, fmtKg, fmtData, icone, podeEditar, endereco, filtroDaTela } from '../../comum/casca.js?v=2.1.9';
+import { ELEMENTOS, ELEMENTOS_LAB_EXTRA, COL, mesmaLiga, codigoRetornoDaCorrida, temAnalise, anoCorrida } from '../calculo.js?v=2.1.9';
+import { lerLaudoOuAvisar } from '../laudo.js?v=2.1.9';
+import { criarCertificadosAuto, codigoRetornoDoCert, COL_CERTS } from '../../certificados/auto.js?v=2.1.9';
+import { S, C, ED, ligaDe, semMeta, ent, entNum, optLigas, fmtComp, url, iniciarTela, aoMudarDados } from '../base_liga.js?v=2.1.9';
 
 const f = filtroDaTela('retornos', { chip: 'saldo', liga: '', q: '' });
 iniciarTela({ tela: 'retornos', trilha: ['Cálculo de Liga', 'Retornos'], desenhar });
@@ -55,9 +55,20 @@ function desenhar() {
       if (q && ![x.r.codigo, x.r.liga, x.r.relatorio].join(' ').toLowerCase().includes(q)) return false;
       return true;
     });
-    // mais novos primeiro (pelo nº anual que está no código, quando houver)
-    const chave = r => { const m = String(r.codigo).match(/^\s*\d+\s*-\s*(\d+)/); return r.corridaRef && r.corridaRef.anual ? +r.corridaRef.anual : (m ? +m[1] : 0); };
-    lista.sort((a, b) => String(b.r._em || '').slice(0, 10).localeCompare(String(a.r._em || '').slice(0, 10)) || chave(b.r) - chave(a.r));
+    // Em sequência do nº da corrida que gerou o retorno (ano e nº anual, maior primeiro), como a lista de Corridas.
+    // A corrida: a ligada (corridaId / retornoGerado) ou a de mesmo nº refratário + anual (retornos da planilha).
+    const porId = new Map(S.corridas.map(c => [c.id, c]));
+    const porGerado = new Map(S.corridas.filter(c => c.retornoGerado).map(c => [c.retornoGerado, c]));
+    const porNumero = new Map();
+    S.corridas.forEach(c => { const k = `${c.refratario}-${c.anual}`, o = porNumero.get(k); if (!o || +anoCorrida(c) > +anoCorrida(o)) porNumero.set(k, c); });
+    const chave = r => {
+      const m = String(r.codigo).match(/^\s*(\d+)\s*-\s*(\d+)/);
+      const ref = r.corridaRef && r.corridaRef.anual ? r.corridaRef : m ? { refratario: +m[1], anual: +m[2] } : null;
+      const c = porId.get(r.corridaId) || porGerado.get(r.codigo) || (ref && porNumero.get(`${ref.refratario}-${ref.anual}`));
+      return { ano: c ? +anoCorrida(c) || 0 : 0, anual: c ? +c.anual || 0 : ref ? +ref.anual : 0 };
+    };
+    const ch = new Map(lista.map(x => [x.r, chave(x.r)]));
+    lista.sort((a, b) => { const A = ch.get(a.r), B = ch.get(b.r); return B.ano - A.ano || B.anual - A.anual || String(b.r._em || '').localeCompare(String(a.r._em || '')); });
     const els = ['C', 'Si', 'Mn', 'Cr', 'Ni', 'V', 'Mo'];
     C.querySelector('#tabela').innerHTML = !lista.length ? `<div class="vazio">${S.retornos.length ? 'Nenhum retorno com esses filtros.' : 'Nenhum retorno cadastrado. Importe a planilha em Configurações ou clique em Novo retorno.'}</div>` : `
       <table class="tab"><thead><tr><th>Retorno</th><th>Liga</th><th class="dir">Verificado (kg)</th><th class="dir">Usado (kg)</th><th class="dir">Saldo (kg)</th>${els.map(e => `<th class="cen">${e}</th>`).join('')}<th>Relatório</th></tr></thead><tbody>
