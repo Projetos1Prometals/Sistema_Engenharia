@@ -26,7 +26,7 @@ em português. Visão geral e passo a passo de instalação: `LEIA-ME.md`.
 
 ## Versão (cache do navegador)
 - **Um número só** para tudo: `VERSAO` em `comum/casca.js` = o `?v=` de **todos** os `import`, `<script>` e `<link>`
-  (hoje 2.1.0). Ao mudar qualquer .js/.css, suba a versão em todos de uma vez
+  (hoje 2.1.1). Ao mudar qualquer .js/.css, suba a versão em todos de uma vez
   (`sed -i -E "s/\?v=[0-9]+\.[0-9]+\.[0-9]+/?v=X.Y.Z/g"` nos .js/.html), para o navegador não misturar arquivos novos com
   antigos do cache (e `casca.js`/`banco.js` não virarem duas cópias, o que quebra o acesso carregado).
 
@@ -206,23 +206,27 @@ fundo branco, bordas pretas finas, cabeçalhos cinza.
 - Quem edita: tela `certificados` em Usuários e acessos.
 
 ## Demandas da Engenharia (`demandas_engenharia/`) — pedido do usuário, 2026-12-09
-- Seção **Engenharia** no topo do menu: `demandas/` (quadro) e `relatorio_semanal/` (`?semana=2026-W50`). Permissão: tela `demandas`
-  (as duas). Coleções `eng_demandas` e `eng_demandas_semanas` (observações do relatório por semana, id = `2026-W50`).
-- Demanda: `origem` `'pcp'` (vem do PCP · Monitor, app de outra pessoa) ou `'interna'` (o que não vira pedido: layout da fábrica,
-  melhorias, apoio…). Status simples (escolha do usuário): `a_fazer`, `andamento`, `aguardando`, `concluido`. Mais: responsável,
-  previsão (da Engenharia), prazo (do PCP, não se edita), `progresso` % (opcional), `planejadaPara` (id da semana; caixinha
-  "Próx. semana"), observação e `andamentos: [{data, texto, auto}]` = o que foi feito em cada dia (trabalho feito em partes).
-  Trocar o status grava um andamento `auto` (`aplicarStatus()`); `concluidoEm` = data da conclusão.
-- **PCP** (`pcp.js`): por enquanto **colagem** da tabela do PCP (cartão Engenharia → selecionar → Ctrl+C → "Colar do PCP").
-  Lê com ou sem cabeçalho (colunas OP · Pedido · Cliente · Código · Descrição · Qtd · Liga · Prazo · Moldes · Peso · Processo),
-  só Processo = ENGENHARIA; prazo "23/12" sem ano = a data mais perto de hoje. Chave = pedido|código|descrição#nº da repetição
-  (o PCP tem linhas iguais); id `pcp-<chave>`. Recolar atualiza os dados do PCP e o prazo, mantém status/andamento; a que sumiu
-  da lista vira `foraDoPcp` ("saiu do PCP", não conclui sozinha). O usuário vai pedir a **API** do PCP: entra em `lerDaApi()`
-  (mesmas linhas de `lerColagem()`); a chave da API **não** pode ir no código (repositório público): guardar no navegador.
-- **Relatório da semana** (segunda a domingo, nº ISO): 1. o que foi feito (concluídas na semana + as que tiveram andamento
-  não automático na semana, com os itens), 2. aguardando, 3. planejamento da próxima semana (abertas, menos aguardando, com
-  "Próx. semana" marcada, previsão até o fim da semana seguinte ou prazo até lá), 4. observações. Imprimir (A4 branco) ou
-  "Copiar texto" (e-mail/WhatsApp).
+- Seção **Engenharia** no topo do menu, **uma tela só**: `demandas/` = quadro **como o Trello** (pedido do usuário, que achou as
+  versões com contagens, responsável, previsão, prazo e % complexas demais — **não pôr nada disso de volta sem pedido**).
+  Permissão: tela `demandas`. Coleções `eng_demandas` e `eng_demandas_semanas` (observações do relatório por semana, id `2026-W50`).
+- Colunas = status: `a_fazer` · `planejado` · `andamento` · `concluido` (`STATUS`; `colunaDe()` põe o antigo `aguardando` em
+  Em andamento). Arrastar o cartão muda o status (`aplicarStatus()` grava um andamento `auto`; `concluidoEm`). Concluído mostra as
+  15 mais recentes ("Mostrar todas"). "+" no alto da coluna = nova demanda interna nela.
+- **Cartão e relatório: só o que a impressão do PCP mostra** — OP, Pedido, Cliente, Código, Descrição, Qtd, Liga (`camposPcp()`);
+  **sem data de entrega**. Demanda `origem` `'pcp'` ou `'interna'` (layout da fábrica, melhorias…: só "O que é" = `titulo`).
+  Janela da demanda: dados do PCP (só ver), status, observação e "O que foi feito" (`andamentos` sem `auto`, data = hoje).
+- **PCP** (`pcp.js`): por enquanto **colagem** (cartão Engenharia → selecionar → Ctrl+C → "Colar do PCP"). Aceita a tabela da tela
+  (OP · Pedido · Cliente · Código · Descrição · Qtd · Liga · Prazo · Moldes · Peso · Processo; colunas achadas pela do **Prazo**,
+  a última célula só "dd/mm", não contando da esquerda — a caixinha, o "—" da OP e a seleção começada no meio mudam a contagem;
+  só Processo = ENGENHARIA) e a da **impressão** (# · OP · … · Liga; sem data, a Liga é a última célula preenchida). O prazo não
+  é guardado. Chave = pedido|código|descrição#nº da repetição (o PCP tem linhas iguais); id `pcp-<chave>`. Recolar atualiza os
+  dados do PCP e mantém status/andamento; a que sumiu sai do quadro se ninguém mexeu nela (`intocada()`), senão fica com
+  "fora do PCP" (`foraDoPcp`). A **API** do PCP (o usuário vai pedir) entra em `lerDaApi()` (mesmas linhas de `lerColagem()`);
+  o login/chave **não** pode ir no código (repositório público): sessão guardada no navegador, como a da Instrução.
+- **Relatório da semana** = botão da tela (`relatorio.js`, janela; não é página — o endereço antigo `relatorio_semanal/` vai para
+  Demandas pelo `404.html`): com o que está no quadro agora, semana atual (segunda a domingo, nº ISO): 1. Concluídas na semana,
+  2. Em andamento, 3. Planejado para a próxima semana, 4. A fazer, 5. Observações. Cada parte é uma tabela no formato da impressão
+  do PCP, com o que foi feito na semana embaixo da descrição. Imprimir (A4, `#areaRelatorio`) ou "Copiar texto".
 
 ## Instrução de Processo
 - Fica no **Supabase** (app separado); no menu é só um atalho externo (tela `instrucao`, só "ver", em Usuários e

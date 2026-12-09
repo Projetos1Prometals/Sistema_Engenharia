@@ -1,25 +1,42 @@
-/* demandas_engenharia/demandas_engenharia.css — estilos comuns às telas das Demandas da Engenharia */
-.txt-verm{color:var(--verm)} td.txt-verm{font-weight:700}
-
-/* status (selecionado na linha e na janela) */
-.st-sel{width:auto;min-width:130px;padding:5px 8px;font-weight:700;font-size:12.5px}
-.st-sel.st-a_fazer{color:var(--mut)}
-.st-sel.st-andamento{color:var(--az);border-color:rgba(59,130,246,.45)}
-.st-sel.st-aguardando{color:var(--amar);border-color:rgba(234,179,8,.45)}
-.st-sel.st-concluido{color:var(--verde);border-color:rgba(34,197,94,.45)}
-.st-sel option{color:var(--txt)}
+/* demandas_engenharia/demandas_engenharia.css — estilos comuns do módulo: janela da demanda e relatório da semana */
 
 /* janela da demanda */
-.dem-pcp{display:flex;gap:12px;align-items:center;padding:10px 12px;margin-bottom:14px;border-radius:8px;background:var(--card2);border:1px solid var(--linha2)}
-.dem-pcp>div{flex:1}
-.dem-pcp small{display:block;color:var(--mut);margin-top:2px}
+.dem-pcp-tab{width:100%;border-collapse:collapse;font-size:13px;margin-bottom:4px}
+.dem-pcp-tab th{text-align:left;font-size:10.5px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--mut);padding:4px 8px;border-bottom:1px solid var(--linha)}
+.dem-pcp-tab td{padding:6px 8px}
 .dem-check{display:flex;align-items:center;gap:8px;margin-top:12px;font-size:13px}
+.dem-linha{display:flex;gap:14px;align-items:flex-end;flex-wrap:wrap;margin-top:12px}
+.dem-linha .campo{min-width:180px}
 .dem-and{margin-top:16px;border-top:1px solid var(--linha);padding-top:12px}
 .dem-and .h{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--mut);margin-bottom:8px}
-.dem-and .h .mut{text-transform:none;letter-spacing:0;font-weight:400}
-.dem-and-novo{display:grid;grid-template-columns:150px 1fr auto;gap:8px;margin-bottom:10px}
+.dem-and-novo{display:grid;grid-template-columns:1fr auto;gap:8px;margin-bottom:10px}
 .dem-and ul{list-style:none;margin:0;padding:0;max-height:240px;overflow:auto}
 .dem-and li{display:flex;gap:10px;align-items:baseline;padding:6px 2px;border-bottom:1px solid var(--linha);font-size:13px}
 .dem-and li span{flex:1}
-.dem-and li.auto{color:var(--mut);font-size:12px}
 .dem-and li .botao-ic{width:22px;height:22px;font-size:15px;line-height:1}
+
+/* relatório da semana (prévia na janela e impressão) */
+.rel-folha{background:#fff;color:#111;border-radius:6px;padding:20px 24px;font-family:Arial,sans-serif;font-size:12.5px;line-height:1.4;max-height:58vh;overflow:auto}
+.rel-cab{display:flex;align-items:baseline;gap:16px;border-bottom:2px solid #111;padding-bottom:8px;margin-bottom:6px;flex-wrap:wrap}
+.rel-cab h2{flex:1;margin:0;font-size:16px;text-align:center}
+.rel-folha h3{font-size:12.5px;margin:16px 0 6px;text-transform:uppercase;letter-spacing:.03em}
+.rel-folha h3 .rel-n{font-weight:400;color:#555}
+.rel-tab{width:100%;border-collapse:collapse;font-size:11.5px}
+.rel-tab th{background:#e9e9e9;text-align:left;font-weight:700;text-transform:uppercase;font-size:10.5px}
+.rel-tab th,.rel-tab td{border:1px solid #999;padding:3px 6px;vertical-align:top}
+.rel-tab tr{break-inside:avoid}
+.rel-tab .cen{text-align:center}
+.rel-tab td:nth-child(5){white-space:nowrap}
+.rel-obs{font-style:italic;color:#444;font-size:11px}
+.rel-feitos{margin:2px 0 0;padding-left:16px;font-size:11px;color:#333}
+.rel-vazio{color:#777;font-style:italic;margin:2px 0}
+.rel-rod{margin-top:16px;font-size:10px;color:#666;text-align:right}
+#areaRelatorio{display:none}
+@media print{
+  @page{size:A4;margin:12mm}
+  body.imprimindo-rel>*:not(#areaRelatorio){display:none!important}
+  body.imprimindo-rel #areaRelatorio{display:block}
+  html:has(body.imprimindo-rel),body.imprimindo-rel{background:#fff!important}
+  #areaRelatorio .rel-folha{max-height:none;overflow:visible;padding:0;border-radius:0}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}

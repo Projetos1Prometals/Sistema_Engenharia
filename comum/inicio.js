@@ -1,9 +1,9 @@
 // =====================================================================
 //  comum/inicio.js — tela de entrada (login) e visão geral dos módulos
 // =====================================================================
-import * as banco from './banco.js?v=2.1.0';
-import { montar, icone, esc, aviso, aplicarTema, podeVer, TELAS_LIGA, TELAS_MODELOS, ADMINS } from './casca.js?v=2.1.0';
-import { COL, saldos, statusCorrida, acharLiga } from '../calculo_liga/calculo.js?v=2.1.0';
+import * as banco from './banco.js?v=2.1.1';
+import { montar, icone, esc, aviso, aplicarTema, podeVer, TELAS_LIGA, TELAS_MODELOS, ADMINS } from './casca.js?v=2.1.1';
+import { COL, saldos, statusCorrida, acharLiga } from '../calculo_liga/calculo.js?v=2.1.1';
 
 // Primeira tela de cada módulo que a pessoa pode ver (o cartão do módulo abre nela)
 const PAG_LIGA = {
@@ -74,7 +74,7 @@ async function visaoGeral() {
     ${algum ? '' : `<div class="faixa lar">Seu usuário ainda não tem acesso a nenhuma tela. Peça para a Engenharia (${esc(ADMINS[0])}) liberar em <b>Usuários e acessos</b>.</div>`}
     <div class="kpis" id="kpis"></div>
     <div class="modulos">
-      ${!podeVer('demandas') ? '' : `<a class="modulo" href="${banco.raiz('demandas_engenharia/demandas/index.html')}">${icone('prancheta')}<h3>Demandas da Engenharia</h3><p>Demandas do PCP e as internas (layout, melhorias), com status e andamento, e o relatório da semana.</p><div class="rod"><span class="tag ok">Pronto</span></div></a>`}
+      ${!podeVer('demandas') ? '' : `<a class="modulo" href="${banco.raiz('demandas_engenharia/demandas/index.html')}">${icone('prancheta')}<h3>Demandas da Engenharia</h3><p>Quadro das demandas do PCP e internas (A fazer, Planejado, Em andamento, Concluído) e o relatório da semana.</p><div class="rod"><span class="tag ok">Pronto</span></div></a>`}
       ${!liga ? '' : `<a class="modulo" href="${banco.raiz(PAG_LIGA[liga])}">${icone('chama')}<h3>Cálculo de Liga</h3><p>Corridas, carga do forno, retornos com saldo, boletim para o forneiro e resultado do laboratório.</p><div class="rod"><span class="tag ok">Pronto</span></div></a>`}
       ${!modelos ? '' : `<a class="modulo" href="${banco.raiz(PAG_MODELOS[modelos])}">${icone('grade')}<h3>Almoxarifado modelos</h3><p>Modelos da Prometals: prateleiras, ruas, manutenção, histórico e desenho (PDF).</p><div class="rod"><span class="tag ok">Pronto</span></div></a>`}
       ${!podeVer('comercial') ? '' : `<a class="modulo" href="modelos_prometals/lista_comercial/index.html">${icone('documento')}<h3>Modelos Prometals</h3><p>Lista comercial dos refinadores: dados técnicos e situação no estoque.</p><div class="rod"><span class="tag ok">Pronto</span></div></a>`}

@@ -63,6 +63,7 @@
     if (rota[0] === 'novo') destino = 'certificados/lista/' + p('novo', new URLSearchParams(q).get('corrida'));
     if (rota[0] === 'config') destino = 'certificados/assinatura_backup/';
   } else if (pasta === 'usuarios') destino = 'sistema/usuarios_acessos/';
+  else if (pasta === 'demandas_engenharia' && partes[i + 1] === 'relatorio_semanal') destino = 'demandas_engenharia/demandas/';   // o relatório virou um botão da tela Demandas
   // pasta de um módulo, sem a tela: a primeira tela do módulo
   else if (!partes[i + 1] || partes[i + 1] === 'index.html') {
     destino = ({ calculo_liga: 'calculo_liga/corridas/', almoxarifado_modelos: 'almoxarifado_modelos/prateleiras/',
