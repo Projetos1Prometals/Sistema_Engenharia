@@ -26,7 +26,7 @@ em português. Visão geral e passo a passo de instalação: `LEIA-ME.md`.
 
 ## Versão (cache do navegador)
 - **Um número só** para tudo: `VERSAO` em `comum/casca.js` = o `?v=` de **todos** os `import`, `<script>` e `<link>`
-  (hoje 2.1.16). Ao mudar qualquer .js/.css, suba a versão em todos de uma vez
+  (hoje 2.1.17). Ao mudar qualquer .js/.css, suba a versão em todos de uma vez
   (`sed -i -E "s/\?v=[0-9]+\.[0-9]+\.[0-9]+/?v=X.Y.Z/g"` nos .js/.html), para o navegador não misturar arquivos novos com
   antigos do cache (e `casca.js`/`banco.js` não virarem duas cópias, o que quebra o acesso carregado).
 
@@ -50,6 +50,14 @@ em português. Visão geral e passo a passo de instalação: `LEIA-ME.md`.
 - "Entrada manual" (`corrida.manuais`) aparece na tela como **"Retorno manual"** (pedido do usuário, 2026-12-09; só o nome).
 - Tela Retornos mostra sempre **todos** (os chips Com saldo, Sem peso, Sem análise e Zerados saíram a pedido do usuário, 2026-12-10;
   os KPIs ficaram só como contagem, sem clique); filtros: liga e busca.
+- **Pátio de sucata e retorno** (o outro sistema, pedido do usuário, 2026-12-10; `calculo_liga/patio.js`, sem API ainda → `lerDaApi()`):
+  botão "Colar do pátio" (Retornos): lista do **modo lista** copiada (Recipiente · Endereço · Tipo · "Liga · lote (kg)" · Dono · Tara · Peso;
+  vários lotes na célula quebram a linha; `lerPatio()` aceita também o modo mapa, sem endereço). Lote "49-242" = corrida do retorno
+  (`juntarComRetornos()`: refratário-anual do código; mais de um retorno com o nº → desempata pela liga). Grava a lista em
+  `eng_config/patio` = `{ em, recipientes, itens }` (regra `edita(retornos|corridas|config)`). Retorno **sem peso** recebe
+  kg verificado = pátio + já usado (+ baixa da planilha); retorno com peso **não muda** — coluna "No pátio" (recipiente · endereço, kg)
+  mostra "≠ saldo" se diferir. O que não bate (sucata, "Sem lote", "3º LOTE", lote sem retorno) vai no quadro "No pátio sem retorno
+  no sistema · sucata" (totais por tipo + liga), só consulta: não cria retorno.
 - Listas de Corridas e de Retornos: em sequência do nº da corrida (ano, nº anual, maior primeiro). O retorno usa a corrida
   ligada ou, nos da planilha, a de mesmo nº refratário + anual. Configurações do módulo: `sistema/configuracoes/` (usa `base_liga.js`).
 

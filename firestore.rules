@@ -77,9 +77,11 @@ service cloud.firestore {
     match /eng_config/{id} {
       // "modelosClientes" = dados da empresa e texto da declaração do documento de devolução
       allow read: if id == 'modelosClientes' ? leMcli() : leLiga();
-      // "certificado" = assinatura dos certificados; "liga" = forno, numeração, dados do formulário do laboratório
+      // "certificado" = assinatura dos certificados; "liga" = forno, numeração, dados do formulário do laboratório;
+      // "patio" = última lista colada do pátio de sucata e retorno (tela Retornos)
       allow write: if id == 'modelosClientes' ? editaMcli()
         : id == 'certificado' ? edita('certificados')
+        : id == 'patio' ? (edita('retornos') || edita('corridas') || edita('config'))
         : (edita('corridas') || edita('amostras') || edita('config'));
     }
 

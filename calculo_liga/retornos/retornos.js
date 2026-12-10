@@ -2,28 +2,38 @@
 //  calculo_liga/retornos/retornos.js — tela Retornos
 //  Análise do laboratório (PDF) e saldo de cada retorno.
 // =====================================================================
-import * as banco from '../../comum/banco.js?v=2.1.16';
-import { aviso, janela, esc, num, fmtKg, fmtData, icone, podeEditar, endereco, filtroDaTela } from '../../comum/casca.js?v=2.1.16';
-import { ELEMENTOS, ELEMENTOS_LAB_EXTRA, COL, mesmaLiga, codigoRetornoDaCorrida, temAnalise, anoCorrida } from '../calculo.js?v=2.1.16';
-import { lerLaudoOuAvisar } from '../laudo.js?v=2.1.16';
-import { criarCertificadosAuto, codigoRetornoDoCert, COL_CERTS } from '../../certificados/auto.js?v=2.1.16';
-import { S, C, ED, ligaDe, semMeta, ent, entNum, optLigas, fmtComp, url, iniciarTela, aoMudarDados } from '../base_liga.js?v=2.1.16';
+import * as banco from '../../comum/banco.js?v=2.1.17';
+import { aviso, janela, esc, num, fmtKg, fmtData, icone, podeEditar, endereco, filtroDaTela } from '../../comum/casca.js?v=2.1.17';
+import { ELEMENTOS, ELEMENTOS_LAB_EXTRA, COL, mesmaLiga, codigoRetornoDaCorrida, temAnalise, anoCorrida } from '../calculo.js?v=2.1.17';
+import { lerLaudoOuAvisar } from '../laudo.js?v=2.1.17';
+import { criarCertificadosAuto, codigoRetornoDoCert, COL_CERTS } from '../../certificados/auto.js?v=2.1.17';
+import { S, C, ED, ligaDe, semMeta, ent, entNum, optLigas, fmtComp, url, iniciarTela, aoMudarDados } from '../base_liga.js?v=2.1.17';
+import { lerPatio, juntarComRetornos } from '../patio.js?v=2.1.17';
 
 const f = filtroDaTela('retornos', { liga: '', q: '' });   // mostra sempre todos (os chips Com saldo, Sem peso, Sem análise e Zerados saíram a pedido do usuário, 2026-12-10)
-iniciarTela({ tela: 'retornos', trilha: ['Cálculo de Liga', 'Retornos'], desenhar });
+// Pátio de sucata e retorno (o outro sistema): última lista colada, em eng_config/patio = { em, recipientes, itens } (patio.js)
+let patio = null, refazer = () => {};
+iniciarTela({ tela: 'retornos', trilha: ['Cálculo de Liga', 'Retornos'], desenhar })
+  .then(ok => { if (ok) banco.ouvirDoc(COL.config, 'patio', d => { patio = d; refazer(); }, e => console.warn('pátio', e)); });
+
+const fmtQuando = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }); };
 
 function desenhar() {
   C.innerHTML = `
     <div class="cab">
       <div class="cresce"><h1 class="titulo">Retornos</h1><p class="sub">Análise do laboratório e saldo de cada retorno. O saldo baixa sozinho quando uma corrida usa o retorno (inteiro ou só uma parte).</p></div>
+      <button class="btn so-ed" id="btPatio" title="Lista do pátio de sucata e retorno (outro sistema): onde está cada retorno e quanto pesa">${icone('subir')} Colar do pátio</button>
       <button class="btn pri so-ed" id="btNovoRet">${icone('mais')} Novo retorno</button>
     </div>
     <div class="kpis" id="kpis"></div>
     <div class="cartao livre"><div class="corpo" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
       <select class="ent" id="fLiga" style="width:auto;min-width:150px">${optLigas(f.liga, 'Todas as ligas')}</select>
-      <div class="busca">${icone('busca')}<input class="ent" id="fq" placeholder="Buscar código, liga ou relatório…" value="${esc(f.q)}"></div>
+      <div class="busca">${icone('busca')}<input class="ent" id="fq" placeholder="Buscar código, liga, relatório ou recipiente…" value="${esc(f.q)}"></div>
+      <span class="cresce"></span><span class="mut" id="patioInfo" style="font-size:12.5px"></span>
     </div></div>
-    <div class="cartao"><div class="tab-wrap" id="tabela"></div></div>`;
+    <div class="cartao"><div class="tab-wrap" id="tabela"></div></div>
+    <div id="patioSem"></div>`;
+  C.querySelector('#btPatio').onclick = colarDoPatio;
   C.querySelector('#btNovoRet').onclick = () => editarRetorno(null);
   C.querySelector('#fLiga').onchange = e => { f.liga = e.target.value; atualizar(); };
   C.querySelector('#fq').oninput = e => { f.q = e.target.value; atualizar(); };
@@ -40,10 +50,14 @@ function desenhar() {
       `<div class="kpi lar"><b>${fmtKg(comSaldo.reduce((s, x) => s + x.s.saldo, 0))}</b><span>Kg em saldo</span></div>` +
       kpi(semPeso.length, 'Sem peso verificado', 'amar') +
       kpi(semAnalise.length, 'Sem análise', 'verm');
+    // pátio: onde está cada retorno e quanto pesa lá (soma dos recipientes)
+    const pt = patio && patio.itens ? juntarComRetornos(patio.itens, S.retornos, S.ligas) : null;
+    const noPatio = r => pt && pt.porRetorno.get(r.codigo);
     const q = f.q.trim().toLowerCase();
     let lista = linhas.filter(x => {
       if (f.liga && !mesmaLiga(S.ligas, x.r.liga, f.liga)) return false;
-      if (q && ![x.r.codigo, x.r.liga, x.r.relatorio].join(' ').toLowerCase().includes(q)) return false;
+      const p = noPatio(x.r);
+      if (q && ![x.r.codigo, x.r.liga, x.r.relatorio, ...(p ? p.itens.map(i => i.recipiente + ' ' + i.endereco) : [])].join(' ').toLowerCase().includes(q)) return false;
       return true;
     });
     // Em sequência do nº da corrida que gerou o retorno (ano e nº anual, maior primeiro), como a lista de Corridas.
@@ -62,18 +76,99 @@ function desenhar() {
     lista.sort((a, b) => { const A = ch.get(a.r), B = ch.get(b.r); return B.ano - A.ano || B.anual - A.anual || String(b.r._em || '').localeCompare(String(a.r._em || '')); });
     const els = ['C', 'Si', 'Mn', 'Cr', 'Ni', 'V', 'Mo'];
     C.querySelector('#tabela').innerHTML = !lista.length ? `<div class="vazio">${S.retornos.length ? 'Nenhum retorno com esses filtros.' : 'Nenhum retorno cadastrado. Importe a planilha em Configurações ou clique em Novo retorno.'}</div>` : `
-      <table class="tab"><thead><tr><th>Retorno</th><th>Liga</th><th class="dir">Verificado (kg)</th><th class="dir">Usado (kg)</th><th class="dir">Saldo (kg)</th>${els.map(e => `<th class="cen">${e}</th>`).join('')}<th>Relatório</th></tr></thead><tbody>
+      <table class="tab"><thead><tr><th>Retorno</th><th>Liga</th><th class="dir">Verificado (kg)</th><th class="dir">Usado (kg)</th><th class="dir">Saldo (kg)</th>${pt ? '<th>No pátio</th>' : ''}${els.map(e => `<th class="cen">${e}</th>`).join('')}<th>Relatório</th></tr></thead><tbody>
       ${lista.map(({ r, s }) => `<tr class="clic" data-cod="${esc(r.codigo)}">
         <td><b>${esc(r.codigo)}</b></td><td><span class="pilula lar">${esc(r.liga || '')}</span></td>
         <td class="dir num">${+r.kgVerificado ? fmtKg(r.kgVerificado) : '<span class="txt-amar">pesar</span>'}</td>
         <td class="dir num mut">${fmtKg(s.usado + s.baixaPlanilha) || '0'}</td>
         <td class="dir num"><b class="${s.saldo > 0.05 ? 'txt-verde' : s.saldo < -0.05 ? 'txt-verm' : 'mut'}">${fmtKg(s.saldo)}</b></td>
+        ${pt ? `<td style="white-space:nowrap">${celPatio(noPatio(r), r, s)}</td>` : ''}
         ${els.map(e => `<td class="cen num">${r.analise && r.analise[e] != null ? fmtComp(r.analise[e]) : ''}</td>`).join('')}
         <td class="mut">${esc(r.relatorio || '')}</td></tr>`).join('')}
       </tbody></table>`;
+    // linha do pátio no cartão dos filtros + quadro do que está no pátio sem retorno no sistema (e a sucata)
+    C.querySelector('#patioInfo').innerHTML = !patio ? 'Pátio: nenhuma lista colada ainda.'
+      : `Pátio lido em <b>${esc(fmtQuando(patio.em))}</b> · ${(patio.recipientes || []).length} recipiente(s) · ${pt.porRetorno.size} retorno(s) encontrado(s)`;
+    C.querySelector('#patioSem').innerHTML = pt && pt.semRetorno.length ? quadroSemRetorno(pt.semRetorno) : '';
   }
+  refazer = atualizar;
   aoMudarDados(atualizar);
   atualizar();
+}
+
+// Célula "No pátio": recipientes (endereço) e kg; aviso se o retorno já pesado tiver saldo diferente do pátio
+function celPatio(p, r, s) {
+  if (!p) return '<span class="mut">—</span>';
+  const pil = p.itens.map(i => `<span class="pilula" title="${esc(`${i.tipo} · ${i.liga} · ${i.lote} · ${fmtKg(i.kg)} kg${i.dono ? ' · ' + i.dono : ''}`)}">${esc(i.recipiente)}${i.endereco ? ' · ' + esc(i.endereco) : ''}</span>`).join(' ');
+  const dif = +r.kgVerificado && Math.abs(p.kg - s.saldo) > 0.5
+    ? ` <span class="txt-amar" title="${esc(`No pátio: ${fmtKg(p.kg)} kg · saldo do sistema: ${fmtKg(s.saldo)} kg`)}">≠ saldo</span>` : '';
+  return `${pil} <b class="num">${fmtKg(p.kg)}</b>${dif}`;
+}
+
+// Quadro à parte: lotes do pátio que não são de nenhum retorno do sistema (sucata, "Sem lote", "3º LOTE", lote sem retorno)
+function quadroSemRetorno(itens) {
+  const ord = [...itens].sort((a, b) => (a.sucata - b.sucata) || String(a.liga).localeCompare(String(b.liga), 'pt', { numeric: true }) || a.recipiente.localeCompare(b.recipiente, 'pt', { numeric: true }));
+  const tot = new Map();
+  ord.forEach(i => { const k = (i.sucata ? 'Sucata ' : 'Retorno ') + i.liga; tot.set(k, (tot.get(k) || 0) + i.kg); });
+  return `<div class="cartao"><h2>No pátio sem retorno no sistema · sucata<span class="cresce"></span><span class="mut" style="text-transform:none;letter-spacing:0;font-weight:500">${ord.length} lote(s) · ${fmtKg(ord.reduce((s, i) => s + i.kg, 0))} kg — só consulta</span></h2>
+    <div class="corpo" style="display:flex;gap:6px;flex-wrap:wrap">${[...tot].map(([k, kg]) => `<span class="pilula ${k.startsWith('Sucata') ? '' : 'lar'}">${esc(k)}: <b>${fmtKg(kg)} kg</b></span>`).join('')}</div>
+    <div class="tab-wrap"><table class="tab"><thead><tr><th>Recipiente</th><th>Endereço</th><th>Tipo</th><th>Liga</th><th>Lote</th><th>Dono</th><th class="dir">Peso (kg)</th></tr></thead><tbody>
+    ${ord.map(i => `<tr><td><b>${esc(i.recipiente)}</b></td><td>${esc(i.endereco)}</td><td>${esc(i.tipo)}</td><td>${esc(i.liga)}</td><td>${esc(i.lote)}</td><td>${esc(i.dono)}</td><td class="dir num">${fmtKg(i.kg)}</td></tr>`).join('')}
+    </tbody></table></div></div>`;
+}
+
+// Colar do pátio: lista copiada da tela do pátio (modo lista). Grava a lista em eng_config/patio e
+// preenche o kg verificado dos retornos ainda sem peso (kg do pátio + o que já saiu deles).
+function colarDoPatio() {
+  let lido = { recipientes: [], itens: [] };
+  const plano = () => {
+    const j = juntarComRetornos(lido.itens, S.retornos, S.ligas);
+    const pesar = [];
+    for (const [cod, p] of j.porRetorno) {
+      const r = S.retPorCod.get(cod);
+      if (!r || +r.kgVerificado || !(p.kg > 0)) continue;
+      const s = S.saldos.get(cod) || { usado: 0, baixaPlanilha: 0 };
+      pesar.push({ r, kg: Math.round((p.kg + s.usado + (+r.baixaPlanilha || 0)) * 10) / 10, patio: p.kg });
+    }
+    return { ...j, pesar };
+  };
+  janela({
+    titulo: 'Colar do pátio de sucata e retorno', larga: true,
+    html: `<ol style="margin:0 0 10px;padding-left:20px;line-height:1.6">
+        <li>No sistema do pátio, abra o <b>modo lista</b>.</li>
+        <li>Clique na lista, dê <b>Ctrl+A</b> (ou selecione a tabela inteira com o mouse) e <b>Ctrl+C</b>.</li>
+        <li>Clique na caixa abaixo e dê <b>Ctrl+V</b>.</li>
+      </ol>
+      <textarea class="ent" id="ptTexto" rows="6" placeholder="Cole aqui a lista do pátio…"></textarea>
+      <div id="ptPrev" style="margin-top:10px"></div>`,
+    aoAbrir: el => {
+      const t = el.querySelector('#ptTexto');
+      t.oninput = () => {
+        lido = lerPatio(t.value);
+        const p = el.querySelector('#ptPrev');
+        if (!t.value.trim()) { p.innerHTML = ''; return; }
+        if (!lido.recipientes.length) { p.innerHTML = '<div class="faixa verm">Não achei recipientes (BER-001, TAM-001, BAG-001…) no que foi colado. Use o modo lista e copie a tabela inteira.</div>'; return; }
+        const x = plano();
+        p.innerHTML = `<p><b>${lido.recipientes.length}</b> recipiente(s), <b>${lido.itens.length}</b> lote(s):
+            <span class="pilula lar">${x.porRetorno.size} retorno(s) do sistema</span>
+            <span class="pilula">${x.semRetorno.length} sem retorno / sucata</span>
+            ${x.pesar.length ? `<span class="pilula"><b class="txt-verde">${x.pesar.length}</b> sem peso vão receber o peso</span>` : ''}</p>
+          ${x.pesar.length ? `<div class="tab-wrap" style="max-height:34vh;overflow:auto"><table class="tab"><thead><tr><th>Retorno</th><th>Liga</th><th class="dir">No pátio (kg)</th><th class="dir">Kg verificado que vai ficar</th></tr></thead><tbody>
+            ${x.pesar.map(w => `<tr><td><b>${esc(w.r.codigo)}</b></td><td>${esc(w.r.liga || '')}</td><td class="dir num">${fmtKg(w.patio)}</td><td class="dir num">${fmtKg(w.kg)}${w.kg !== w.patio ? ' <span class="mut" title="o que já saiu em corridas + o que está no pátio">(já usado + pátio)</span>' : ''}</td></tr>`).join('')}
+            </tbody></table></div>` : '<p class="mut">Nenhum retorno sem peso para preencher.</p>'}
+          <p class="mut" style="font-size:12.5px">Retorno que já tem peso não muda: se o pátio tiver outro valor, aparece "≠ saldo" na lista.</p>`;
+      };
+    },
+    botoes: [{ texto: 'Cancelar' }, { texto: 'Trazer para o sistema', cls: 'pri', acao: async () => {
+      if (!lido.recipientes.length) { aviso('Cole a lista do pátio primeiro.', 'erro'); return false; }
+      const x = plano();
+      const ops = [{ col: COL.config, id: 'patio', dados: { em: new Date().toISOString(), recipientes: lido.recipientes.map(({ itens, ...r }) => r), itens: lido.itens } }];
+      x.pesar.forEach(w => ops.push({ col: COL.retornos, id: w.r.id, dados: { ...semMeta(w.r), kgVerificado: w.kg } }));
+      try { await banco.emLote(ops); }
+      catch (e) { console.error(e); aviso('Não consegui gravar (' + e.message + ').', 'erro'); return false; }
+      aviso(`Pátio lido: ${x.porRetorno.size} retorno(s) encontrado(s)${x.pesar.length ? `, ${x.pesar.length} recebeu(ram) o peso` : ''}.`);
+    } }],
+  });
 }
 
 // PDF do laboratório guardado com o retorno: banco.salvarArquivo(r.laudo.chave) — eng_arquivos/laudo_…

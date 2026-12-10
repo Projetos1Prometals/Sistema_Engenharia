@@ -19,12 +19,12 @@
 //  Modelo criado de IP tem id "ip-<n>" (e a chegada "ip-<n>-entrada"): se
 //  dois navegadores sincronizarem juntos, gravam o mesmo documento, sem duplicar.
 // =====================================================================
-import * as banco from '../comum/banco.js?v=2.1.16';
-import { aviso, hoje, janela } from '../comum/casca.js?v=2.1.16';
-import { S, ED, COL, prefixo, novoId, agoraISO, proximoCodigo, semMeta, redesenhar } from './base_mcli.js?v=2.1.16';
-import { guardarOriginal, faseDaFoto } from './fotos.js?v=2.1.16';
-import { sessaoInstrucao, entrarInstrucao, lerIPs, fotoDaIP, chavesDeFotos, FOTOS_IP, NOME_FOTO_IP } from './instrucao.js?v=2.1.16';
-import { norm, paraData } from './planilha.js?v=2.1.16';
+import * as banco from '../comum/banco.js?v=2.1.17';
+import { aviso, hoje, janela } from '../comum/casca.js?v=2.1.17';
+import { S, ED, COL, prefixo, novoId, agoraISO, proximoCodigo, semMeta, redesenhar } from './base_mcli.js?v=2.1.17';
+import { guardarOriginal, faseDaFoto } from './fotos.js?v=2.1.17';
+import { sessaoInstrucao, entrarInstrucao, lerIPs, fotoDaIP, chavesDeFotos, FOTOS_IP, NOME_FOTO_IP } from './instrucao.js?v=2.1.17';
+import { norm, paraData } from './planilha.js?v=2.1.17';
 
 const INTERVALO = 10 * 60 * 1000;          // 10 min entre sincronizações automáticas
 const CHAVE_ULTIMA = 'pmt_ip_sinc';

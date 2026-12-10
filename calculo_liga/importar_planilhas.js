@@ -4,8 +4,8 @@
 //  corridas (aba Banco de dados) e contadores (aba SET.).
 //  Usa a biblioteca SheetJS, carregada só quando precisa.
 // =====================================================================
-import { ELEMENTOS, acharLiga, normLiga, lerOps, temAnalise } from './calculo.js?v=2.1.16';
-import { idSeguro } from '../comum/banco.js?v=2.1.16';
+import { ELEMENTOS, acharLiga, normLiga, lerOps, temAnalise } from './calculo.js?v=2.1.17';
+import { idSeguro } from '../comum/banco.js?v=2.1.17';
 
 const SHEETJS = 'https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';
 
