@@ -1,9 +1,10 @@
 // =====================================================================
 //  comum/inicio.js — tela de entrada (login) e visão geral dos módulos
 // =====================================================================
-import * as banco from './banco.js?v=2.1.17';
-import { montar, icone, esc, aviso, aplicarTema, podeVer, TELAS_LIGA, TELAS_MODELOS, ADMINS } from './casca.js?v=2.1.17';
-import { COL, saldos, statusCorrida, acharLiga } from '../calculo_liga/calculo.js?v=2.1.17';
+import * as banco from './banco.js?v=2.1.18';
+import { montar, icone, esc, aviso, aplicarTema, podeVer, TELAS_LIGA, TELAS_MODELOS, ADMINS } from './casca.js?v=2.1.18';
+import { COL, saldos, statusCorrida, acharLiga } from '../calculo_liga/calculo.js?v=2.1.18';
+import { aplicarPatio } from '../calculo_liga/patio.js?v=2.1.18';
 
 // Primeira tela de cada módulo que a pessoa pode ver (o cartão do módulo abre nela)
 const PAG_LIGA = {
@@ -83,10 +84,11 @@ async function visaoGeral() {
       ${!podeVer('instrucao') ? '' : `<a class="modulo" href="https://projetos1prometals.github.io/instrucao-processo-prometals/" target="_blank" rel="noopener">${icone('prancheta')}<h3>Instrução de Processo</h3><p>Instruções por produto, com fotos, para a produção. Abre o app atual numa aba nova.</p><div class="rod"><span class="tag info">App separado</span></div></a>`}
     </div>`;
   if (!podeVer('corridas') && !podeVer('retornos')) return;   // números do Cálculo de Liga só para quem vê essas telas
-  const dados = { corridas: null, retornos: null, ligas: null };
+  const dados = { corridas: null, retornos: null, ligas: null, patio: null };
   const pintar = () => {
     if (!dados.corridas || !dados.retornos || !dados.ligas) return;
     const sal = saldos(dados.retornos, dados.corridas);
+    aplicarPatio(sal, dados.retornos, dados.patio, dados.ligas);   // com lista do pátio: saldo = pátio (como na tela Retornos)
     const comSaldo = [...sal.values()].filter(s => s.saldo > 0.05);
     const aguardando = dados.corridas.filter(c => c.origem !== 'planilha' && statusCorrida(c, acharLiga(dados.ligas, c.liga), null).cod === 'aguardando' && !c.retornoGerado);
     const ano = String(new Date().getFullYear());
@@ -100,4 +102,5 @@ async function visaoGeral() {
   banco.ouvirColecao(COL.corridas, l => { dados.corridas = l; pintar(); });
   banco.ouvirColecao(COL.retornos, l => { dados.retornos = l; pintar(); });
   banco.ouvirColecao(COL.ligas, l => { dados.ligas = l; pintar(); });
+  banco.ouvirDoc(COL.config, 'patio', d => { dados.patio = d; pintar(); }, e => console.warn('pátio', e));
 }

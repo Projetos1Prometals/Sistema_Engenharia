@@ -5,17 +5,20 @@
 //  Telas: corridas/, ficha_corrida/, amostras_dia/, retornos/, ligas_normas/,
 //  sucatas_ferroligas/ e sistema/configuracoes/.
 // =====================================================================
-import * as banco from '../comum/banco.js?v=2.1.17';
-import { montar, esc, fmt, podeEditar, podeVer, modoLeitura, semAcesso, aviso, endereco } from '../comum/casca.js?v=2.1.17';
-import { COL, acharLiga, saldos, normLiga, anoCorrida, corridaPrevista } from './calculo.js?v=2.1.17';
-import { LIGAS_INICIAIS, MATERIAIS_INICIAIS, MATERIAIS_NOVOS, CONFIG_INICIAL } from './dados_iniciais.js?v=2.1.17';
-import { corPadrao } from './etiquetas_amostras.js?v=2.1.17';
+import * as banco from '../comum/banco.js?v=2.1.18';
+import { montar, esc, fmt, podeEditar, podeVer, modoLeitura, semAcesso, aviso, endereco } from '../comum/casca.js?v=2.1.18';
+import { COL, acharLiga, saldos, normLiga, anoCorrida, corridaPrevista, planoUnificarRetornos } from './calculo.js?v=2.1.18';
+import { aplicarPatio, depoisDoPatio } from './patio.js?v=2.1.18';
+import { LIGAS_INICIAIS, MATERIAIS_INICIAIS, MATERIAIS_NOVOS, CONFIG_INICIAL } from './dados_iniciais.js?v=2.1.18';
+import { corPadrao } from './etiquetas_amostras.js?v=2.1.18';
 
 // ---------------------------------------------------------------------
 // Estado (dados que chegam do banco)
 // ---------------------------------------------------------------------
 export const S = {
   ligas: [], materiais: [], retornos: [], corridas: [], config: null,
+  patio: null,        // última lista do pátio de sucata e retorno (eng_config/patio; patio.js) — o estoque é o dela
+  patioJunto: null,   // { porRetorno, semRetorno } da lista do pátio
   saldos: new Map(), retPorCod: new Map(),
   chegou: {}, servidor: {}, semeado: false,
 };
@@ -69,6 +72,7 @@ export const url = (tela, params) => endereco(tela === 'configuracoes' ? 'sistem
 function recalcular() {
   S.retPorCod = new Map(S.retornos.map(r => [r.codigo, r]));
   S.saldos = saldos(S.retornos, S.corridas);
+  S.patioJunto = aplicarPatio(S.saldos, S.retornos, S.patio, S.ligas);   // com lista do pátio: saldo = pátio
 }
 
 // ---------------------------------------------------------------------
@@ -93,6 +97,8 @@ export async function iniciarTela({ tela, menu, trilha, desenhar: d }) {
   banco.ouvirColecao(COL.retornos, (l, i) => { S.retornos = l; chegou('retornos', i); }, erroBanco);
   banco.ouvirColecao(COL.corridas, (l, i) => { S.corridas = l; chegou('corridas', i); }, erroBanco);
   banco.ouvirDoc(COL.config, 'liga', (d2, i) => { S.config = d2; chegou('config', i); }, erroBanco);
+  // lista do pátio (sem ela, o saldo é o calculado); se não puder ler, segue sem ela
+  banco.ouvirDoc(COL.config, 'patio', (d2, i) => { S.patio = d2; chegou('patio', i); }, e => { console.warn('pátio', e); S.patio = null; chegou('patio'); });
   return true;
 }
 
@@ -100,8 +106,9 @@ function chegou(nome, info) {
   S.chegou[nome] = true;
   if (!info || !info.doCache) S.servidor[nome] = true;
   recalcular();
-  if (!['ligas', 'materiais', 'retornos', 'corridas', 'config'].every(k => S.chegou[k])) return;
+  if (!['ligas', 'materiais', 'retornos', 'corridas', 'config', 'patio'].every(k => S.chegou[k])) return;
   semearSePreciso();
+  unificarRetornos();
   if (!desenhado) { desenhado = true; window.scrollTo(0, 0); desenhar(); }
   else if (atualizarTela) atualizarTela();
 }
@@ -113,8 +120,37 @@ function erroBanco(e) {
     : 'Erro ao ler o banco de dados: ' + esc(e && (e.message || e.code))}</div>`;
 }
 
+// ---------------------------------------------------------------------
+// Uma corrida = um retorno, com o código só refratário-anual (pedido do usuário, 2026-12-10).
+// Junta "6-269" e "6-269-SFK" num só e tira a liga dos códigos antigos; corridas e certificados que apontavam
+// para o código antigo passam a apontar para o novo. Roda ao abrir (quem edita), com os dados do servidor;
+// depois de feito, não acha mais nada (e roda de novo sozinho se uma importação trouxer códigos com a liga).
+// ---------------------------------------------------------------------
+let unificando = false;
+async function unificarRetornos() {
+  if (unificando || !['retornos', 'corridas', 'ligas'].every(k => S.servidor[k])) return;
+  if (!podeEditar('retornos') && !podeEditar('corridas')) return;
+  const base = { retornos: S.retornos, corridas: S.corridas, ligas: S.ligas, idSeguro: banco.idSeguro, colCerts: 'eng_certificados' };
+  if (!planoUnificarRetornos(base).troca.size) return;
+  unificando = true;
+  try {
+    let certs = [];
+    try { certs = await banco.lerColecao('eng_certificados'); } catch (e) { console.warn('certificados', e); }
+    const { ops, troca } = planoUnificarRetornos({ ...base, retornos: S.retornos, corridas: S.corridas, certs });
+    if (ops.length) {
+      await banco.emLote(ops);
+      aviso(`Retornos: código só com refratário-anual (${troca.size} código(s) sem a liga; repetidos da mesma corrida juntados).`);
+    }
+  } catch (e) { console.warn('unificar retornos', e); }
+  setTimeout(() => { unificando = false; }, 5000);   // dá tempo de as gravações voltarem pelo ouvinte
+}
+
+// O uso desta corrida já está descontado no saldo? Com lista do pátio, só o das corridas fundidas depois dela.
+export const usoNoSaldo = c => !S.patio || depoisDoPatio(c, S.patio);
+
 // Primeira vez (banco vazio): grava ligas, sucatas/ferroligas e configuração da planilha.
 // Só decide depois que o servidor confirmar que está vazio, para nunca sobrescrever dados reais.
+
 async function semearSePreciso() {
   if (S.semeado) return;
   if (!podeEditar('config') && !podeEditar('ligas')) return;

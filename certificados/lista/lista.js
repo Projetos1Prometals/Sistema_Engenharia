@@ -3,15 +3,15 @@
 //  Busca pela OP (em qual corrida ela está), corrida, material, cliente…
 //  ?novo=<id da corrida> abre a janela "Novo certificado" já com a corrida.
 // =====================================================================
-import * as banco from '../../comum/banco.js?v=2.1.17';
-import { aviso, janela, esc, icone, parametro, filtroDaTela, ir } from '../../comum/casca.js?v=2.1.17';
-import { numeroCorrida } from '../../calculo_liga/calculo.js?v=2.1.17';
-import { criarCertificadosDe, retornosSemCertificado } from '../auto.js?v=2.1.17';
-import { FIXED, DEF, clone, hojeBR, abaFrom, setQuimica, SEC_AFTER_Q, shiftNum } from '../folha_certificado.js?v=2.1.17';
+import * as banco from '../../comum/banco.js?v=2.1.18';
+import { aviso, janela, esc, icone, parametro, filtroDaTela, ir } from '../../comum/casca.js?v=2.1.18';
+import { numeroCorrida } from '../../calculo_liga/calculo.js?v=2.1.18';
+import { criarCertificadosDe, retornosSemCertificado } from '../auto.js?v=2.1.18';
+import { FIXED, DEF, clone, hojeBR, abaFrom, setQuimica, SEC_AFTER_Q, shiftNum } from '../folha_certificado.js?v=2.1.18';
 import {
   S, C, ED, url, iniciarTela, aoMudarDados, norm, opTokens, primeiraLinha, uid, nextOrdem, maisRecente, corridaDe, nomeCorrida, descCorrida,
   analiseDaCorrida, quimicaDe, gravar, abrir, imprimir, baixarPdf, padraoOps, enterNasOps,
-} from '../base_certificados.js?v=2.1.17';
+} from '../base_certificados.js?v=2.1.18';
 
 const busca = filtroDaTela('certificados', { q: '' });
 busca.sel = new Set();
@@ -211,6 +211,8 @@ function novoCertificado(corridaId) {
         el.querySelector('#nCor').value = nomeCorrida(c);
         el.querySelector('#nMat').value = c.liga || '';
         el.querySelector('#nOpL').value = (c.ops || []).join(' - ');
+        // OPs dos produtos lançadas na corrida → OPs / Itens (se ainda estiver vazio)
+        if ((c.opsProdutos || []).length && !el.querySelector('#nOps').value.trim()) el.querySelector('#nOps').value = padraoOps(c.opsProdutos.join(' / '));
         const a = analiseDaCorrida(c);
         info.innerHTML = a ? `Análise química: <b>${esc(a.fonte)}</b>.` : '<span class="txt-amar">Esta corrida ainda não tem análise do laboratório: a análise fica em branco (dá para trazer depois, na tela do certificado).</span>';
       };

@@ -9,7 +9,7 @@
 //    CF8M · 45-238 (235,6)  Prometals  51,0  531,0
 //  O lote "49-242" é a corrida (refratário-anual) do retorno "49-242-CF8M".
 // =====================================================================
-import { mesmaLiga } from './calculo.js?v=2.1.17';
+import { mesmaLiga } from './calculo.js?v=2.1.18';
 
 const REC = /^\s*([A-Z]{2,5}-\d{1,5})\b/i;                                  // BER-001, TAM-005, BAG-017
 const ENDER = /^R\d+-[A-Z]\d+$/i;                                           // R1-A7
@@ -72,6 +72,40 @@ export function juntarComRetornos(itens, retornos, ligas) {
     x.itens.push(i);
   }
   return { porRetorno, semRetorno };
+}
+
+// ---------------------------------------------------------------------
+// Estoque = o do pátio (pedido do usuário, 2026-12-10: "um estoque só, nunca duplicar").
+// Saldo do retorno = kg no pátio (0 se não está lá) − o que as corridas fundidas DEPOIS da leitura do pátio
+// tiraram dele (corrida.fundidaEm > patio.em); as fundidas antes já estão descontadas no pátio.
+// Sem lista do pátio, vale o saldo calculado (kg verificado − uso), como antes.
+// ---------------------------------------------------------------------
+export const depoisDoPatio = (c, patio) => !!(patio && c && c.fundidaEm && c.fundidaEm > patio.em);
+
+export function aplicarPatio(mapa, retornos, patio, ligas) {
+  if (!patio || !patio.itens) return null;
+  const j = juntarComRetornos(patio.itens, retornos, ligas);
+  for (const r of retornos) {
+    const s = mapa.get(r.codigo);
+    if (!s) continue;
+    const p = j.porRetorno.get(r.codigo) || null;
+    const depois = s.usos.filter(u => u.fundidaEm && u.fundidaEm > patio.em).reduce((t, u) => t + u.kg + u.recarga, 0);
+    Object.assign(s, { saldoCalculado: s.saldo, patio: p, usadoDepois: r1(depois), saldo: r1((p ? p.kg : 0) - depois) });
+  }
+  return j;
+}
+
+// Sucata no pátio para um material do cadastro ("SAE 430" ↔ "430"): só a da Prometals (a de cliente fica à parte)
+// menos o que as corridas fundidas depois da leitura usaram.
+const numSucata = s => String(s || '').toUpperCase().replace(/^\s*(SAE|AISI|INOX)\s*/, '').replace(/[^A-Z0-9]/g, '');
+export function sucataNoPatio(patio, material, corridas) {
+  if (!patio || !patio.itens || !material) return null;
+  const k = numSucata(material.nome);
+  const daqui = patio.itens.filter(i => i.sucata && numSucata(i.liga) === k);
+  if (!daqui.length) return { kg: 0, deTerceiro: 0, recipientes: [] };
+  const nosso = daqui.filter(i => !i.dono || /prometals/i.test(i.dono));
+  const depois = corridas.filter(c => depoisDoPatio(c, patio)).reduce((t, c) => t + (+((c.materiais || {})[material.id]) || 0), 0);
+  return { kg: r1(nosso.reduce((t, i) => t + i.kg, 0) - depois), deTerceiro: r1(daqui.filter(i => !nosso.includes(i)).reduce((t, i) => t + i.kg, 0)), recipientes: nosso.map(i => i.recipiente) };
 }
 
 // Para quando a API do pátio existir: devolve o mesmo que lerPatio().

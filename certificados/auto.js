@@ -7,8 +7,8 @@
 //    O retorno guarda "certificadoAuto" para não criar de novo (nem se o
 //    certificado for excluído).
 // =====================================================================
-import { COL, acharLiga, temAnalise } from '../calculo_liga/calculo.js?v=2.1.17';
-import { DEF, FIXED, QALL, SEC_AFTER_Q, clone, hojeBR, abaFrom, shiftNum } from './folha_certificado.js?v=2.1.17';
+import { COL, acharLiga, temAnalise } from '../calculo_liga/calculo.js?v=2.1.18';
+import { DEF, FIXED, QALL, SEC_AFTER_Q, clone, hojeBR, abaFrom, shiftNum } from './folha_certificado.js?v=2.1.18';
 
 export const COL_CERTS = 'eng_certificados';
 const fmtQ = v => (v == null || v === '' ? '' : String(v).replace('.', ','));
@@ -53,6 +53,7 @@ function certificadoDoRetorno(r, { certs, ligas, corridas }) {
     id: 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), ordem,
     corrida, aba: abaFrom(corrida), abaAuto: true, material: liga ? liga.nome : (r.liga || ''),
     opLiga: cor && (cor.ops || []).length ? cor.ops.join(' - ') : '',
+    opsItens: cor && (cor.opsProdutos || []).length ? cor.opsProdutos.join(' / ') : '',   // OPs dos produtos da corrida
     produtos: [{ titulo: '', linhas: ['Item: ', 'Quantidade(s): '] }],
     dataEmissao: hojeBR(), dataAprovacao: hojeBR(),
     quimica: quimicaDe(r.analise), quimicaManual: {}, retorno: r.codigo, corridaId: cor ? cor.id : '',

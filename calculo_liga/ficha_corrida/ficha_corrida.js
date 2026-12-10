@@ -3,13 +3,14 @@
 //  (equivalente à aba PREENCHIMENTO + boletim + laboratório)
 //  ?id=<id da corrida>; sem id = nova corrida.
 // =====================================================================
-import * as banco from '../../comum/banco.js?v=2.1.17';
-import { definirTrilha, aviso, janela, esc, num, fmt, fmtKg, hoje, icone, podeEditar, endereco, parametro, ir } from '../../comum/casca.js?v=2.1.17';
+import * as banco from '../../comum/banco.js?v=2.1.18';
+import { definirTrilha, aviso, janela, esc, num, fmt, fmtKg, hoje, icone, podeEditar, endereco, parametro, ir } from '../../comum/casca.js?v=2.1.18';
 import {
   ELEMENTOS, ELEMENTOS_LAB_EXTRA, COL, mesmaLiga, calcular, situacaoElemento, numeroCorrida, codigoRetornoDaCorrida, idCorrida,
   lerOps, temAnalise, normLiga, baixaDoRetorno, anoCorrida, corridaPrevista,
-} from '../calculo.js?v=2.1.17';
-import { S, C, ED, cfg, proximosNumeros, avancarContadores, ligaDe, sucatas, ferroligas, semMeta, ent, entNum, optLigas, fmtComp, url, iniciarTela, aoMudarDados } from '../base_liga.js?v=2.1.17';
+} from '../calculo.js?v=2.1.18';
+import { S, C, ED, cfg, proximosNumeros, avancarContadores, ligaDe, sucatas, ferroligas, semMeta, ent, entNum, optLigas, fmtComp, url, iniciarTela, aoMudarDados, usoNoSaldo } from '../base_liga.js?v=2.1.18';
+import { sucataNoPatio } from '../patio.js?v=2.1.18';
 
 let editor = null;     // corrida aberta: { id, d (rascunho), sujo }
 iniciarTela({
@@ -26,7 +27,7 @@ function rascunhoNovo() {
   const { anual, refratario } = proximosNumeros();
   return {
     data: hoje(), anual, refratario,
-    liga: '', fs: '', opsTexto: '', temperatura: '',
+    liga: '', fs: '', opsTexto: '', opsProdutosTexto: '', temperatura: '',
     retornos: [linhaRetVazia()], manuais: [], materiais: {},
     real: {}, lab: {}, obs: '', retornoGerado: '',
   };
@@ -38,6 +39,7 @@ const numEntrada = v => String(Math.round(v * 10) / 10).replace('.', ',');
 function rascunhoDe(c) {
   const d = JSON.parse(JSON.stringify(c));
   d.opsTexto = (c.ops || []).join(', ') || c.opsTexto || '';
+  d.opsProdutosTexto = (c.opsProdutos || []).join(', ');
   d.retornos = d.retornos && d.retornos.length ? d.retornos : [linhaRetVazia()];
   d.retornos.forEach(r => { if (r.recarga == null) r.recarga = ''; });
   d.manuais = d.manuais || []; d.materiais = d.materiais || {}; d.real = d.real || {}; d.lab = d.lab || {};
@@ -51,7 +53,7 @@ function normalizar(d) {
   return {
     ...d,
     anual: num(d.anual), refratario: num(d.refratario), temperatura: num(d.temperatura),
-    ops: lerOps(d.opsTexto),
+    ops: lerOps(d.opsTexto), opsProdutos: lerOps(d.opsProdutosTexto),
     retornos: (d.retornos || []).filter(r => r.codigo || num(r.kg) || num(r.recarga))
       .map(r => ({ codigo: r.codigo, kg: num(r.kg) || 0, recarga: num(r.recarga) || 0 })),
     manuais: (d.manuais || []).filter(m => m.desc || num(m.kg)).map(m => ({ desc: m.desc || '', kg: num(m.kg) || 0, analise: analise(m.analise) })),
@@ -91,10 +93,15 @@ function paginaCorrida(id) {
         <label class="campo">Nº refratário${entNum('data-f="refratario" placeholder="ao fundir"', d.refratario)}</label>
         <label class="campo">Nº anual${entNum('data-f="anual"', d.anual)}</label>
         <label class="campo">Data<input class="ent" type="date" data-f="data" value="${esc(d.data || '')}"></label>
-        <label class="campo">Temperatura (°C)${entNum('data-f="temperatura" placeholder="ex.: 1650"', d.temperatura)}</label>
-        <label class="campo">Corrida PCP (FS)${ent('data-f="fs" placeholder="ex.: FS-0225"', d.fs)}</label>
+        <label class="campo">Temperatura<span class="com-unidade" data-unidade="°C">${entNum('data-f="temperatura" placeholder="ex.: 1650"', d.temperatura)}</span></label>
+        <label class="campo">Corrida PCP (FS)${ent('data-f="fs" placeholder="ex.: FS-0225" style="text-transform:uppercase"', d.fs)}</label>
         <label class="campo" style="grid-column:span 2">OPs da liga${ent('data-f="opsTexto" placeholder="ex.: 3480, 3481, 3496"', d.opsTexto)}</label>
-      </div></div></div>
+        <label class="campo" style="grid-column:span 4" title="As OPs de cada produto que vai nesta liga (as marcadas à caneta no FS)">OPs dos produtos${ent('data-f="opsProdutosTexto" placeholder="ex.: 3470, 3616, 3553, 3558 (pode colar uma coluna do Excel)"', d.opsProdutosTexto)}</label>
+      </div>
+      ${(d.produtos || []).length ? `<div class="tab-wrap" style="margin-top:10px"><table class="tab"><thead><tr><th>OP</th><th>Cliente</th><th>Código</th><th>Descrição</th><th class="dir">Moldes</th><th class="dir">Peso (kg)</th></tr></thead><tbody>
+        ${d.produtos.map(p => `<tr><td><b>${esc(p.op)}</b></td><td>${esc(p.cliente)}</td><td>${esc(p.codigo)}</td><td>${esc(p.descricao)}</td><td class="dir num">${p.moldes || ""}</td><td class="dir num">${p.peso ? fmtKg(p.peso) : ""}</td></tr>`).join("")}
+        </tbody></table><p class="mut" style="font-size:12px;margin:6px 0 0">Do Histórico de Corridas do outro sistema (Corridas → Colar OPs do FS).</p></div>` : ""}
+      </div></div>
 
       <div class="cartao"><h2>Norma × composição<span class="cresce"></span><span class="legenda"><i class="st-baixo">BAIXO</i><i class="st-ok">OK</i><i class="st-alto">ALTO</i></span></h2>
         <div class="corpo comp-grade"><div class="tab-wrap" id="tabComp"></div><div class="carga-box" id="cargaBox"></div></div>
@@ -122,6 +129,9 @@ function paginaCorrida(id) {
     const t = e.target;
     let mexeu = true;
     if (t.dataset.f) {
+      // temperatura: só o número (o °C já fica escrito no campo); Corrida PCP (FS): sempre em maiúsculas
+      if (t.dataset.f === 'temperatura' && /[^\d.,]/.test(t.value)) t.value = t.value.replace(/[^\d.,]/g, '');
+      if (t.dataset.f === 'fs' && t.value !== t.value.toUpperCase()) { const p = t.selectionStart; t.value = t.value.toUpperCase(); try { t.setSelectionRange(p, p); } catch (_) {} }
       const antes = d[t.dataset.f];
       d[t.dataset.f] = t.value;
       // Corrida nova com a data em outro ano: o nº anual sugerido passa a ser o daquele ano (se não foi mudado à mão)
@@ -186,7 +196,7 @@ function paginaCorrida(id) {
   }
   // kg que esta corrida já tirava do retorno (solicitado + recarga), para não contar duas vezes ao editar
   function usoOriginal(codigo) {
-    if (!orig || orig.origem === 'planilha') return 0;
+    if (!orig || orig.origem === 'planilha' || !usoNoSaldo(orig)) return 0;   // com lista do pátio: só se o uso dela já saiu do saldo
     return (orig.retornos || []).filter(r => r.codigo === codigo).reduce((s, r) => s + baixaDoRetorno(r), 0);
   }
   // Quanto do retorno esta corrida pode usar (saldo atual + o que ela mesma já tinha tirado)
@@ -232,7 +242,15 @@ function paginaCorrida(id) {
   function montarMateriais() {
     const campo = m => `<label class="item-kg"><span>${esc(m.nome)}${m.mp ? `<small>${esc(m.mp)}</small>` : ''}</span>${entNum(`data-mat="${esc(m.id)}" placeholder="0"`, d.materiais[m.id])}</label>`;
     const ativos = l => l.filter(m => m.ativo !== false || num(d.materiais[m.id]));
-    C.querySelector('#boxSucatas').innerHTML = ativos(sucatas()).map(campo).join('') || '<span class="mut">Nenhuma sucata cadastrada.</span>';
+    // sucata: o que há no pátio (outro sistema), se a lista do pátio foi colada em Retornos
+    const noPatio = m => {
+      const p = sucataNoPatio(S.patio, m, S.corridas);
+      if (!p) return '';
+      const disp = p.kg + (orig && usoNoSaldo(orig) ? +((orig.materiais || {})[m.id]) || 0 : 0);
+      return `<small class="suc-patio ${disp > 0.05 ? 'txt-verde' : ''}" title="${esc(p.recipientes.length ? 'No pátio: ' + p.recipientes.join(', ') : 'Não há no pátio')}${p.deTerceiro ? ' · de cliente: ' + fmtKg(p.deTerceiro) + ' kg (não conta)' : ''}">pátio ${fmtKg(Math.max(0, disp)) || '0'} kg</small>`;
+    };
+    const campoSuc = m => `<label class="item-kg"><span>${esc(m.nome)}${m.mp ? `<small>${esc(m.mp)}</small>` : ''}</span>${noPatio(m)}${entNum(`data-mat="${esc(m.id)}" placeholder="0"`, d.materiais[m.id])}</label>`;
+    C.querySelector('#boxSucatas').innerHTML = ativos(sucatas()).map(campoSuc).join('') || '<span class="mut">Nenhuma sucata cadastrada.</span>';
     C.querySelector('#boxLigas').innerHTML = ativos(ferroligas()).map(campo).join('') || '<span class="mut">Nenhum elemento cadastrado.</span>';
   }
 
@@ -347,7 +365,9 @@ function paginaCorrida(id) {
       origem: ed.importada ? 'planilha' : 'sistema',
       data: n.data || '', ano, anual: n.anual, refratario: n.refratario,
       liga: liga ? liga.nome : n.liga, ligaId: liga ? liga.id : normLiga(n.liga),
-      fs: (n.fs || '').trim(), ops: n.ops, temperatura: n.temperatura,
+      fs: (n.fs || '').trim().toUpperCase(), ops: n.ops, opsProdutos: n.opsProdutos, temperatura: n.temperatura,
+      // detalhes das OPs dos produtos vindos do Histórico de Corridas (Corridas → Colar OPs do FS): ficam só os das OPs que continuam
+      produtos: ((orig && orig.produtos) || []).filter(p => n.opsProdutos.includes(p.op)),
       retornos: n.retornos, manuais: n.manuais, materiais: n.materiais,
       carga: ed.importada ? orig.carga : Math.round(calc.carga * 10) / 10,
       estimado: calc.estimado, real: n.real, lab: n.lab || {}, retornoGerado: n.retornoGerado || '', obs: n.obs || '',
@@ -356,6 +376,9 @@ function paginaCorrida(id) {
       dados.estimadoPlanilha = orig.estimadoPlanilha || {}; dados.anualInferido = orig.anualInferido; dados.ligaPlanilha = orig.ligaPlanilha; dados.opsTexto = orig.opsTexto;
       if (orig.controle) dados.controle = orig.controle;   // o que veio da planilha Controle de Corrida
     }
+    // quando foi fundida (1º salvar com carga): o saldo do pátio só desconta as corridas fundidas depois da leitura dele
+    if (orig && orig.fundidaEm) dados.fundidaEm = orig.fundidaEm;
+    else if (!ed.importada && !prevista && (!orig || corridaPrevista(orig))) dados.fundidaEm = new Date().toISOString();
     if (!ed.importada && !prevista) { dados.retornoGerado = d.retornoGerado = retornoAutomatico(n, liga, novoId, ed.retornoOpc); ed.retornoOpc = null; }
     banco.salvar(COL.corridas, novoId, dados).catch(e => aviso('Erro ao salvar: ' + e.message, 'erro'));
     // Atualiza os contadores se esta é a corrida mais recente
@@ -528,7 +551,7 @@ function htmlBoletim(n, calc, liga, est, carga) {
 }
 
 // =====================================================================
-//  RETORNO AUTOMÁTICO: toda corrida do sistema gera o seu retorno ("ref-anual-LIGA")
+//  RETORNO AUTOMÁTICO: toda corrida do sistema gera o seu retorno ("ref-anual", sem a liga)
 //  ao ser salva. Peso (kg verificado) fica 0 até pesar; a análise vem do laboratório.
 // =====================================================================
 const retornoUsado = (codigo, menosCorrida) => S.corridas.some(c => c.id !== menosCorrida && (c.retornos || []).some(r => r.codigo === codigo));

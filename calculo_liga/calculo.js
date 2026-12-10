@@ -123,7 +123,7 @@ export function saldos(retornos, corridas) {
       let s = mapa.get(u.codigo);
       if (!s) { s = { verificado: 0, baixaPlanilha: 0, usado: 0, usos: [], semCadastro: true }; mapa.set(u.codigo, s); }
       s.usado += baixa;
-      s.usos.push({ corridaId: c.id, kg: +u.kg || 0, recarga: +u.recarga || 0, numero: numeroCorrida(c), data: c.data });
+      s.usos.push({ corridaId: c.id, kg: +u.kg || 0, recarga: +u.recarga || 0, numero: numeroCorrida(c), data: c.data, fundidaEm: c.fundidaEm || '' });
     }
   }
   for (const s of mapa.values()) s.saldo = Math.round((s.verificado - s.baixaPlanilha - s.usado) * 10) / 10;
@@ -142,8 +142,60 @@ export function siglaLiga(nome) {
   const m = /\(([^)]+)\)\s*$/.exec(String(nome || ''));
   return m ? m[1].trim() : String(nome || '').trim();
 }
-export function codigoRetornoDaCorrida(c, nomeLiga) {
-  return `${c.refratario ?? ''}-${c.anual ?? ''}-${siglaLiga(nomeLiga || c.liga || '')}`.replace(/^-+|-+$/g, '');
+// Código do retorno = só refratário-anual ("17-280"): a liga já aparece ao lado (pedido do usuário, 2026-12-10).
+// Uma corrida = um retorno: o código não leva mais a liga, para não haver "6-269" e "6-269-SFK".
+export function codigoRetornoDaCorrida(c) {
+  return `${c.refratario ?? ''}-${c.anual ?? ''}`.replace(/^-+|-+$/g, '');
+}
+// "15-278-SFK", "15 - 278" → "15-278"; código que não é de corrida → null
+export const codigoBase = cod => { const m = String(cod || '').match(/^\s*(\d+)\s*-\s*(\d+)\s*(?:-.*)?$/); return m ? `${+m[1]}-${+m[2]}` : null; };
+
+// Junta os retornos da mesma corrida num só, com o código sem a liga ("15-278-SFK" → "15-278").
+// Não junta quando as ligas são diferentes (corridas de anos diferentes com o mesmo nº): esses ficam como estão.
+// Devolve { ops, troca } — ops para banco.emLote (retornos, corridas e certificados que apontavam para o código antigo).
+export function planoUnificarRetornos({ retornos, corridas, certs = [], ligas, idSeguro, colCerts }) {
+  const grupos = new Map();
+  for (const r of retornos) { const b = codigoBase(r.codigo); if (b) (grupos.get(b) || grupos.set(b, []).get(b)).push(r); }
+  const peso = r => (+r.kgVerificado ? 8 : 0) + (temAnalise(r.analise) ? 4 : 0) + (r.laudo ? 2 : 0) + (r.corridaId ? 1 : 0);
+  const sem = o => { const x = { ...o }; delete x.id; delete x._em; delete x._por; return x; };
+  const ops = [], troca = new Map();
+  for (const [base, rs] of grupos) {
+    if (rs.length === 1 && rs[0].codigo === base) continue;
+    const comLiga = rs.filter(r => r.liga);
+    if (comLiga.some(r => !mesmaLiga(ligas, r.liga, comLiga[0].liga))) continue;
+    const ord = [...rs].sort((a, b) => (b.codigo === base) - (a.codigo === base) || peso(b) - peso(a));
+    const m = sem(ord[0]);
+    for (const o of ord.slice(1)) {
+      if (!m.liga && o.liga) m.liga = o.liga;
+      if (!(+m.kgVerificado) && +o.kgVerificado) m.kgVerificado = +o.kgVerificado;
+      if (+o.baixaPlanilha > (+m.baixaPlanilha || 0)) m.baixaPlanilha = +o.baixaPlanilha;
+      if (!temAnalise(m.analise) && temAnalise(o.analise)) { m.analise = o.analise; if (o.relatorio) m.relatorio = o.relatorio; }
+      if (!m.relatorio && o.relatorio) m.relatorio = o.relatorio;
+      if (!m.laudo && o.laudo) m.laudo = o.laudo;
+      if (!m.corridaId && o.corridaId) { m.corridaId = o.corridaId; m.corridaRef = o.corridaRef; }
+      if (!m.certificadoAuto && o.certificadoAuto) m.certificadoAuto = o.certificadoAuto;
+      if (o.obs && !String(m.obs || '').includes(o.obs)) m.obs = [m.obs, o.obs].filter(Boolean).join(' · ');
+      if (o.origem === 'sistema') m.origem = 'sistema';
+    }
+    m.codigo = base;
+    const id = idSeguro(base);
+    ops.push({ col: COL.retornos, id, dados: m });
+    rs.forEach(r => { if (r.id && r.id !== id) ops.push({ col: COL.retornos, id: r.id, apagar: true }); if (r.codigo !== base) troca.set(r.codigo, base); });
+  }
+  if (!troca.size) return { ops, troca };
+  const t = c => troca.get(c) || c;
+  for (const c of corridas) {
+    const usa = (c.retornos || []).some(u => troca.has(u.codigo)) || troca.has(c.retornoGerado)
+      || (c.controle && (troca.has(c.controle.retorno) || troca.has(c.controle.retornoGerado)));
+    if (!usa) continue;
+    const n = sem(c);
+    n.retornos = (c.retornos || []).map(u => ({ ...u, codigo: t(u.codigo) }));
+    if (c.retornoGerado) n.retornoGerado = t(c.retornoGerado);
+    if (c.controle) n.controle = { ...c.controle, ...(c.controle.retorno ? { retorno: t(c.controle.retorno) } : {}), ...(c.controle.retornoGerado ? { retornoGerado: t(c.controle.retornoGerado) } : {}) };
+    ops.push({ col: COL.corridas, id: c.id, dados: n });
+  }
+  for (const k of certs) if (troca.has(k.retorno)) ops.push({ col: colCerts, id: k.id, dados: { ...sem(k), retorno: t(k.retorno) } });
+  return { ops, troca };
 }
 
 // Ano da corrida: o da data ou, na prevista sem data, o gravado em "ano"

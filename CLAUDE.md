@@ -26,7 +26,7 @@ em português. Visão geral e passo a passo de instalação: `LEIA-ME.md`.
 
 ## Versão (cache do navegador)
 - **Um número só** para tudo: `VERSAO` em `comum/casca.js` = o `?v=` de **todos** os `import`, `<script>` e `<link>`
-  (hoje 2.1.17). Ao mudar qualquer .js/.css, suba a versão em todos de uma vez
+  (hoje 2.1.18). Ao mudar qualquer .js/.css, suba a versão em todos de uma vez
   (`sed -i -E "s/\?v=[0-9]+\.[0-9]+\.[0-9]+/?v=X.Y.Z/g"` nos .js/.html), para o navegador não misturar arquivos novos com
   antigos do cache (e `casca.js`/`banco.js` não virarem duas cópias, o que quebra o acesso carregado).
 
@@ -55,9 +55,30 @@ em português. Visão geral e passo a passo de instalação: `LEIA-ME.md`.
   vários lotes na célula quebram a linha; `lerPatio()` aceita também o modo mapa, sem endereço). Lote "49-242" = corrida do retorno
   (`juntarComRetornos()`: refratário-anual do código; mais de um retorno com o nº → desempata pela liga). Grava a lista em
   `eng_config/patio` = `{ em, recipientes, itens }` (regra `edita(retornos|corridas|config)`). Retorno **sem peso** recebe
-  kg verificado = pátio + já usado (+ baixa da planilha); retorno com peso **não muda** — coluna "No pátio" (recipiente · endereço, kg)
-  mostra "≠ saldo" se diferir. O que não bate (sucata, "Sem lote", "3º LOTE", lote sem retorno) vai no quadro "No pátio sem retorno
+  kg verificado = pátio + já usado (+ baixa da planilha); o kg verificado de quem já tem peso não muda. Coluna "No pátio" (recipiente · endereço, kg).
+  O que não bate (sucata, "Sem lote", "3º LOTE", lote sem retorno) vai no quadro "No pátio sem retorno
   no sistema · sucata" (totais por tipo + liga), só consulta: não cria retorno.
+  **Estoque = o do pátio** (pedido do usuário, 2026-12-10: "um estoque só, nunca duplicar"): com lista colada, `aplicarPatio()` (em
+  `recalcular()` da base e na Visão geral) faz saldo do retorno = kg no pátio (0 se não está lá) − uso das corridas com
+  `fundidaEm` > `patio.em` (as fundidas antes já saíram do pátio); `saldoCalculado` guarda o antigo. `corrida.fundidaEm` = 1º salvar
+  com carga (nova ou prevista recebendo carga; as antigas não têm = já no pátio). Ficha: `usoOriginal()` só devolve o uso se ele
+  estava descontado (`usoNoSaldo()`); sucata mostra "pátio X kg" (`sucataNoPatio()`: "SAE 430" ↔ "430", só dono Prometals, menos o
+  uso posterior). `S.patio` entra no carregamento da base (`chegou('patio')`; erro de leitura = segue sem pátio).
+- **Um retorno por corrida** (2026-12-10): código só `ref-anual` (`codigoRetornoDaCorrida()`, `codigoBase()`). `unificarRetornos()`
+  (base, ao abrir, quem edita retornos/corridas, dados do servidor) roda `planoUnificarRetornos()`: tira a liga dos códigos e junta
+  "6-269" + "6-269-SFK" num só (fica o de código sem liga ou o mais completo; completa peso, análise, relatório, PDF, corridaId,
+  certificadoAuto), troca o código em `corrida.retornos`, `retornoGerado`, `controle.retorno/retornoGerado` e `cert.retorno`.
+  Ligas diferentes no mesmo nº = corridas diferentes: não junta. Roda de novo sozinho se a importação da planilha trouxer códigos com liga.
+- Ficha da corrida (2026-12-10): Temperatura só aceita número, com o "°C" fixo escrito no campo (`.com-unidade` em
+  `ficha_corrida.css`); Corrida PCP (FS) sempre em maiúsculas (ao digitar e ao salvar).
+- **OPs dos produtos** da corrida (pedido do usuário, 2026-12-10; antes marcadas à caneta no FS): campo "OPs dos produtos" na ficha
+  (`corrida.opsProdutos`, `lerOps()`), além das "OPs da liga". Botão **"Colar OPs do FS"** (lista de Corridas; `historico_fs.js`,
+  sem API ainda → `lerDaApi()`): cola o "Histórico de Corridas" do outro sistema (Manufatura; blocos FS-0257 · liga, tabela
+  # · OP · Cliente · Código · Descrição · Moldes · Peso); cada FS vai para a corrida com o mesmo FS (`numFs()`): `opsProdutos` +
+  `produtos` (detalhes, mostrados em tabela na ficha; ao salvar ficam só os das OPs que continuam no campo). Avisa FS sem corrida,
+  liga diferente e "N outra OP não aparece por causa da busca". O certificado novo (à mão ou automático) traz `opsProdutos` em OPs Itens.
+- Tela Corridas mostra sempre **todas** (chips Aguardando análise, Fora da norma, Previstas e Histórico da planilha saíram, pedido do
+  usuário, 2026-12-10); KPIs só contagem.
 - Listas de Corridas e de Retornos: em sequência do nº da corrida (ano, nº anual, maior primeiro). O retorno usa a corrida
   ligada ou, nos da planilha, a de mesmo nº refratário + anual. Configurações do módulo: `sistema/configuracoes/` (usa `base_liga.js`).
 
@@ -96,7 +117,7 @@ Cada item de `corrida.retornos` é `{ codigo, kg, recarga }`:
 
 ### Retorno automático (`retornoAutomatico()` em `ficha_corrida/ficha_corrida.js`)
 - Toda corrida **do sistema** (não as importadas e não as previstas) gera/atualiza o seu retorno ao ser salva: código
-  `ref-anual-LIGA` (liga com sigla entre parênteses usa só a sigla: "A-532 (FB)" → `34-227-FB`, `siglaLiga()`), `kgVerificado` 0 até pesar (tela Retornos: KPI "Sem peso verificado"), análise = lida do PDF
+  **só `ref-anual`** ("17-280"; a liga já aparece ao lado — pedido do usuário, 2026-12-10; antes era `ref-anual-LIGA`), `kgVerificado` 0 até pesar (tela Retornos: KPI "Sem peso verificado"), análise = lida do PDF
   do laboratório **no retorno** (vale mais que `corrida.real`, que só existe nas corridas antigas importadas), `auto: true`, `corridaId`. O código fica em `corrida.retornoGerado`.
 - A ficha da corrida **não** tem mais o quadro do laboratório (a corrida sai antes do resultado): ficou só "Retorno e certificado". Status, tabela Norma × composição, boletim e certificado usam a análise do retorno gerado e, sem ela, `corrida.real`.
 - Se a liga/número mudar, ou a corrida for excluída, o retorno automático é renomeado/apagado **só** se ainda
@@ -104,7 +125,7 @@ Cada item de `corrida.retornos` é `{ codigo, kg, recarga }`:
 
 ### PDF do laboratório (`laudo.js`)
 - Botão "Ler PDF do laboratório…" na janela do **retorno** (análise com os 20 elementos + nº do relatório; código
-  vazio vira `ref-anual-SIGLA` da liga escolhida) e no **certificado** (lado direito: preenche `quimica`; corrida vazia
+  vazio vira `ref-anual`) e no **certificado** (lado direito: preenche `quimica`; corrida vazia
   vira "34-227"). **Não** fica na ficha da corrida (pedido do usuário).
 - `lerLaudo()` lê o certificado de análise da Priner (FOR-LAB-0035) com pdf.js (cdnjs, carregado só quando precisa):
   tabela "Composição / Resultado" (valor → símbolo de x mais próximo), nº do certificado (pela posição: logo abaixo de

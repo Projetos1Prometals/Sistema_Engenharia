@@ -1,12 +1,13 @@
 // =====================================================================
 //  calculo_liga/corridas/corridas.js — tela Corridas (lista)
 // =====================================================================
-import * as banco from '../../comum/banco.js?v=2.1.17';
-import { esc, fmtKg, fmtData, icone, podeVer, filtroDaTela, janela, aviso } from '../../comum/casca.js?v=2.1.17';
-import { COL, mesmaLiga, conferir, numeroCorrida, statusCorrida, temAnalise, corridaPrevista, idCorrida, lerOps, anoCorrida } from '../calculo.js?v=2.1.17';
-import { S, C, cfg, ligaDe, optLigas, url, iniciarTela, aoMudarDados, proximosNumeros, avancarContadores } from '../base_liga.js?v=2.1.17';
+import * as banco from '../../comum/banco.js?v=2.1.18';
+import { esc, fmtKg, fmtData, icone, podeVer, filtroDaTela, janela, aviso } from '../../comum/casca.js?v=2.1.18';
+import { COL, mesmaLiga, conferir, numeroCorrida, statusCorrida, temAnalise, corridaPrevista, idCorrida, lerOps, anoCorrida } from '../calculo.js?v=2.1.18';
+import { S, C, cfg, ligaDe, optLigas, url, iniciarTela, aoMudarDados, proximosNumeros, avancarContadores, semMeta } from '../base_liga.js?v=2.1.18';
+import { lerHistoricoFs, juntarComCorridas } from '../historico_fs.js?v=2.1.18';
 
-const f = filtroDaTela('corridas', { chip: 'todas', liga: '', q: '' });
+const f = filtroDaTela('corridas', { liga: '', q: '' });   // mostra sempre todas (os chips Aguardando, Fora da norma, Previstas e Histórico saíram a pedido do usuário, 2026-12-10)
 iniciarTela({ tela: 'corridas', trilha: ['Cálculo de Liga', 'Corridas'], desenhar });
 
 function desenhar() {
@@ -14,21 +15,20 @@ function desenhar() {
     <div class="cab">
       <div class="cresce"><h1 class="titulo">Corridas</h1><p class="sub">Carga do forno, boletim para o forneiro e resultado do laboratório de cada corrida.</p></div>
       ${podeVer('amostras') ? `<a class="btn" href="${url('amostras_dia')}" title="Etiquetas do saquinho e dos retornos e o formulário do laboratório">${icone('tubo')} Amostras do dia</a>` : ''}
+      <button class="btn so-ed" id="btHistFs" title="Histórico de Corridas do outro sistema: as OPs dos produtos de cada FS vão para a corrida com o mesmo FS">${icone('subir')} Colar OPs do FS</button>
       <button class="btn so-ed" id="btReservar" title="Cria corridas previstas (sem carga) com os próximos números e as OPs do pedido">${icone('lista')} Reservar corridas</button>
       <a class="btn pri so-ed" href="${url('ficha_corrida')}">${icone('mais')} Nova corrida</a>
     </div>
     <div class="kpis" id="kpis"></div>
     <div class="cartao livre"><div class="corpo" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
-      <div class="fichas" id="chips"></div>
       <select class="ent" id="fLiga" style="width:auto;min-width:150px">${optLigas(f.liga, 'Todas as ligas')}</select>
       <div class="busca">${icone('busca')}<input class="ent" id="fq" placeholder="Buscar nº da corrida, OP, FS, liga ou retorno…" value="${esc(f.q)}"></div>
     </div></div>
     <div class="cartao"><div class="tab-wrap" id="tabela"></div></div>`;
   C.querySelector('#btReservar').onclick = reservarCorridas;
+  C.querySelector('#btHistFs').onclick = colarHistoricoFs;
   C.querySelector('#fLiga').onchange = e => { f.liga = e.target.value; atualizar(); };
   C.querySelector('#fq').oninput = e => { f.q = e.target.value; atualizar(); };
-  C.querySelector('#chips').onclick = e => { const b = e.target.closest('[data-chip]'); if (b) { f.chip = b.dataset.chip; atualizar(); } };
-  C.querySelector('#kpis').onclick = e => { const b = e.target.closest('[data-chip]'); if (b) { f.chip = b.dataset.chip; atualizar(); } };
   C.querySelector('#tabela').onclick = e => { const tr = e.target.closest('tr[data-id]'); if (tr) location.href = url('ficha_corrida', { id: tr.dataset.id }); };
 
   function linhas() {
@@ -48,25 +48,19 @@ function desenhar() {
     const previstas = todas.filter(x => corridaPrevista(x.c));
     const fora = todas.filter(x => x.st.cod === 'fora');
     const cargas = doAno.map(x => +x.c.carga || 0).filter(Boolean);
-    const kpi = (chip, n, rot, cls) => `<button class="kpi ${cls} ${f.chip === chip ? 'sel' : ''}" data-chip="${chip}"><b>${n}</b><span>${rot}</span></button>`;
+    const kpi = (chip, n, rot, cls) => `<div class="kpi ${cls}"><b>${n}</b><span>${rot}</span></div>`;
     C.querySelector('#kpis').innerHTML =
       kpi('todas', doAno.length, 'Corridas em ' + ano, '') +
       kpi('aguardando', aguardando.length, 'Aguardando análise', 'amar') +
       kpi('fora', fora.length, 'Análise fora da norma', 'verm') +
       (previstas.length ? kpi('prevista', previstas.length, 'Previstas (sem carga)', '') : '') +
       `<div class="kpi verde"><b>${cargas.length ? fmtKg(cargas.reduce((a, b) => a + b, 0) / cargas.length) : '–'}</b><span>Carga média ${ano} (kg)</span></div>`;
-    const chips = [['todas', 'Todas'], ['aguardando', 'Aguardando análise'], ['fora', 'Fora da norma'], ['prevista', 'Previstas'], ['planilha', 'Histórico da planilha']];
-    C.querySelector('#chips').innerHTML = chips.map(([k, t]) => `<button class="ficha ${f.chip === k ? 'sel' : ''}" data-chip="${k}">${t}</button>`).join('');
 
     const q = f.q.trim().toLowerCase();
     let lista = todas.filter(x => {
-      if (f.chip === 'aguardando' && !(x.st.cod === 'aguardando' && x.c.origem !== 'planilha')) return false;
-      if (f.chip === 'fora' && x.st.cod !== 'fora') return false;
-      if (f.chip === 'prevista' && !corridaPrevista(x.c)) return false;
-      if (f.chip === 'planilha' && x.c.origem !== 'planilha') return false;
       if (f.liga && !mesmaLiga(S.ligas, x.c.liga, f.liga)) return false;
       if (q) {
-        const alvo = [numeroCorrida(x.c), x.c.liga, x.c.fs, (x.c.ops || []).join(' '), x.c.opsTexto, (x.c.retornos || []).map(r => r.codigo).join(' '), x.c.retornoGerado, x.c.lab && x.c.lab.relatorio].join(' ').toLowerCase();
+        const alvo = [numeroCorrida(x.c), x.c.liga, x.c.fs, (x.c.ops || []).join(' '), x.c.opsTexto, (x.c.opsProdutos || []).join(' '), (x.c.produtos || []).map(p => p.cliente + ' ' + p.codigo).join(' '), (x.c.retornos || []).map(r => r.codigo).join(' '), x.c.retornoGerado, x.c.lab && x.c.lab.relatorio].join(' ').toLowerCase();
         if (!alvo.includes(q)) return false;
       }
       return true;
@@ -210,4 +204,52 @@ function cargaClasse(kg) {
   if (max && kg > max) return 'txt-verm';
   if (min && kg < min) return 'txt-amar';
   return '';
+}
+
+// ---------------------------------------------------------------------
+// Colar OPs do FS: "Histórico de Corridas" do outro sistema (Manufatura). Cada bloco FS-0257 traz as OPs
+// dos produtos que vão para a produção com aquela corrida; vão para a corrida com o mesmo FS
+// (corrida.opsProdutos + corrida.produtos com cliente, código, descrição, moldes e peso). historico_fs.js
+// ---------------------------------------------------------------------
+function colarHistoricoFs() {
+  let lido = { blocos: new Map(), escondidas: 0 };
+  janela({
+    titulo: 'Colar OPs do FS (Histórico de Corridas)', larga: true,
+    html: `<ol style="margin:0 0 10px;padding-left:20px;line-height:1.6">
+        <li>No outro sistema, abra <b>Manufatura → Histórico de Corridas</b> (com a busca vazia).</li>
+        <li>Selecione os FS com o mouse (ou <b>Ctrl+A</b>) e dê <b>Ctrl+C</b>.</li>
+        <li>Clique na caixa abaixo e dê <b>Ctrl+V</b>.</li>
+      </ol>
+      <textarea class="ent" id="hTexto" rows="6" placeholder="Cole aqui o histórico de corridas…"></textarea>
+      <div id="hPrev" style="margin-top:10px"></div>`,
+    aoAbrir: el => {
+      const t = el.querySelector('#hTexto');
+      t.oninput = () => {
+        lido = lerHistoricoFs(t.value);
+        const p = el.querySelector('#hPrev');
+        if (!t.value.trim()) { p.innerHTML = ''; return; }
+        if (!lido.blocos.size) { p.innerHTML = '<div class="faixa verm">Não achei FS com OPs (FS-0257 e a tabela # · OP · Cliente…) no que foi colado. Copie de novo, do FS até a última OP.</div>'; return; }
+        const j = juntarComCorridas(lido.blocos, S.corridas);
+        const muda = j.achadas.filter(a => a.muda);
+        p.innerHTML = `<p><b>${lido.blocos.size}</b> FS lido(s):
+            <span class="pilula lar">${j.achadas.length} com corrida no sistema</span>
+            ${muda.length ? `<span class="pilula"><b class="txt-verde">${muda.length}</b> vão receber as OPs</span>` : ''}
+            ${j.semCorrida.length ? `<span class="pilula" title="Nenhuma corrida com este FS (preencha o FS na ficha da corrida e cole de novo)">${j.semCorrida.length} sem corrida: ${esc(j.semCorrida.map(b => b.fs).join(', '))}</span>` : ''}</p>
+          ${lido.escondidas ? `<div class="faixa lar">A página avisou que <b>${lido.escondidas}</b> OP(s) não apareceram por causa da busca: limpe a busca no outro sistema e copie de novo.</div>` : ''}
+          ${j.achadas.length ? `<div class="tab-wrap" style="max-height:38vh;overflow:auto"><table class="tab"><thead><tr><th>FS</th><th>Corrida</th><th>Liga</th><th>OPs dos produtos</th><th></th></tr></thead><tbody>
+            ${j.achadas.map(a => `<tr><td><b>${esc(a.bloco.fs)}</b></td><td>${esc(numeroCorrida(a.corrida))}</td><td>${esc(a.corrida.liga || '')}${a.bloco.liga && !mesmaLiga(S.ligas, a.bloco.liga, a.corrida.liga) ? ` <span class="txt-amar" title="No histórico: ${esc(a.bloco.liga)}">≠ ${esc(a.bloco.liga)}</span>` : ''}</td>
+              <td>${esc(a.ops.join(' / '))}</td><td>${a.muda ? '<span class="tag info">atualiza</span>' : '<span class="mut">igual</span>'}</td></tr>`).join('')}
+            </tbody></table></div>` : ''}`;
+      };
+    },
+    botoes: [{ texto: 'Cancelar' }, { texto: 'Trazer para o sistema', cls: 'pri', acao: async () => {
+      if (!lido.blocos.size) { aviso('Cole o histórico de corridas primeiro.', 'erro'); return false; }
+      const j = juntarComCorridas(lido.blocos, S.corridas);
+      const ops = j.achadas.filter(a => a.muda).map(a => ({ col: COL.corridas, id: a.corrida.id, dados: { ...semMeta(a.corrida), opsProdutos: a.ops, produtos: a.bloco.produtos } }));
+      if (!ops.length) { aviso('Nada para atualizar: as corridas já têm essas OPs.'); return; }
+      try { await banco.emLote(ops); }
+      catch (e) { console.error(e); aviso('Não consegui gravar (' + e.message + ').', 'erro'); return false; }
+      aviso(`OPs dos produtos: ${ops.length} corrida(s) atualizada(s)${j.semCorrida.length ? `; ${j.semCorrida.length} FS sem corrida no sistema` : ''}.`);
+    } }],
+  });
 }

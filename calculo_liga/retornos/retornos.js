@@ -2,26 +2,25 @@
 //  calculo_liga/retornos/retornos.js — tela Retornos
 //  Análise do laboratório (PDF) e saldo de cada retorno.
 // =====================================================================
-import * as banco from '../../comum/banco.js?v=2.1.17';
-import { aviso, janela, esc, num, fmtKg, fmtData, icone, podeEditar, endereco, filtroDaTela } from '../../comum/casca.js?v=2.1.17';
-import { ELEMENTOS, ELEMENTOS_LAB_EXTRA, COL, mesmaLiga, codigoRetornoDaCorrida, temAnalise, anoCorrida } from '../calculo.js?v=2.1.17';
-import { lerLaudoOuAvisar } from '../laudo.js?v=2.1.17';
-import { criarCertificadosAuto, codigoRetornoDoCert, COL_CERTS } from '../../certificados/auto.js?v=2.1.17';
-import { S, C, ED, ligaDe, semMeta, ent, entNum, optLigas, fmtComp, url, iniciarTela, aoMudarDados } from '../base_liga.js?v=2.1.17';
-import { lerPatio, juntarComRetornos } from '../patio.js?v=2.1.17';
+import * as banco from '../../comum/banco.js?v=2.1.18';
+import { aviso, janela, esc, num, fmtKg, fmtData, icone, podeEditar, endereco, filtroDaTela } from '../../comum/casca.js?v=2.1.18';
+import { ELEMENTOS, ELEMENTOS_LAB_EXTRA, COL, mesmaLiga, codigoRetornoDaCorrida, temAnalise, anoCorrida } from '../calculo.js?v=2.1.18';
+import { lerLaudoOuAvisar } from '../laudo.js?v=2.1.18';
+import { criarCertificadosAuto, codigoRetornoDoCert, COL_CERTS } from '../../certificados/auto.js?v=2.1.18';
+import { S, C, ED, ligaDe, semMeta, ent, entNum, optLigas, fmtComp, url, iniciarTela, aoMudarDados } from '../base_liga.js?v=2.1.18';
+import { lerPatio, juntarComRetornos } from '../patio.js?v=2.1.18';
 
 const f = filtroDaTela('retornos', { liga: '', q: '' });   // mostra sempre todos (os chips Com saldo, Sem peso, Sem análise e Zerados saíram a pedido do usuário, 2026-12-10)
-// Pátio de sucata e retorno (o outro sistema): última lista colada, em eng_config/patio = { em, recipientes, itens } (patio.js)
-let patio = null, refazer = () => {};
-iniciarTela({ tela: 'retornos', trilha: ['Cálculo de Liga', 'Retornos'], desenhar })
-  .then(ok => { if (ok) banco.ouvirDoc(COL.config, 'patio', d => { patio = d; refazer(); }, e => console.warn('pátio', e)); });
+// Pátio de sucata e retorno (o outro sistema): S.patio = última lista colada (eng_config/patio; patio.js), lida em base_liga.js.
+// Com ela, o saldo é o do pátio (menos o que as corridas fundidas depois usaram): um estoque só.
+iniciarTela({ tela: 'retornos', trilha: ['Cálculo de Liga', 'Retornos'], desenhar });
 
 const fmtQuando = iso => { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }); };
 
 function desenhar() {
   C.innerHTML = `
     <div class="cab">
-      <div class="cresce"><h1 class="titulo">Retornos</h1><p class="sub">Análise do laboratório e saldo de cada retorno. O saldo baixa sozinho quando uma corrida usa o retorno (inteiro ou só uma parte).</p></div>
+      <div class="cresce"><h1 class="titulo">Retornos</h1><p class="sub">Análise do laboratório e saldo de cada retorno. Com a lista do pátio colada, o saldo é o que está no pátio (menos o que as corridas lançadas depois usaram).</p></div>
       <button class="btn so-ed" id="btPatio" title="Lista do pátio de sucata e retorno (outro sistema): onde está cada retorno e quanto pesa">${icone('subir')} Colar do pátio</button>
       <button class="btn pri so-ed" id="btNovoRet">${icone('mais')} Novo retorno</button>
     </div>
@@ -51,7 +50,7 @@ function desenhar() {
       kpi(semPeso.length, 'Sem peso verificado', 'amar') +
       kpi(semAnalise.length, 'Sem análise', 'verm');
     // pátio: onde está cada retorno e quanto pesa lá (soma dos recipientes)
-    const pt = patio && patio.itens ? juntarComRetornos(patio.itens, S.retornos, S.ligas) : null;
+    const patio = S.patio, pt = S.patioJunto;
     const noPatio = r => pt && pt.porRetorno.get(r.codigo);
     const q = f.q.trim().toLowerCase();
     let lista = linhas.filter(x => {
@@ -91,18 +90,17 @@ function desenhar() {
       : `Pátio lido em <b>${esc(fmtQuando(patio.em))}</b> · ${(patio.recipientes || []).length} recipiente(s) · ${pt.porRetorno.size} retorno(s) encontrado(s)`;
     C.querySelector('#patioSem').innerHTML = pt && pt.semRetorno.length ? quadroSemRetorno(pt.semRetorno) : '';
   }
-  refazer = atualizar;
+
   aoMudarDados(atualizar);
   atualizar();
 }
 
-// Célula "No pátio": recipientes (endereço) e kg; aviso se o retorno já pesado tiver saldo diferente do pátio
+// Célula "No pátio": recipientes (endereço) e kg lá; o saldo = isso − o que corridas lançadas depois da leitura usaram
 function celPatio(p, r, s) {
-  if (!p) return '<span class="mut">—</span>';
+  const depois = s.usadoDepois ? ` <span class="mut" title="Usado por corridas lançadas depois da leitura do pátio">− ${fmtKg(s.usadoDepois)} depois</span>` : '';
+  if (!p) return `<span class="mut">—</span>${depois}`;
   const pil = p.itens.map(i => `<span class="pilula" title="${esc(`${i.tipo} · ${i.liga} · ${i.lote} · ${fmtKg(i.kg)} kg${i.dono ? ' · ' + i.dono : ''}`)}">${esc(i.recipiente)}${i.endereco ? ' · ' + esc(i.endereco) : ''}</span>`).join(' ');
-  const dif = +r.kgVerificado && Math.abs(p.kg - s.saldo) > 0.5
-    ? ` <span class="txt-amar" title="${esc(`No pátio: ${fmtKg(p.kg)} kg · saldo do sistema: ${fmtKg(s.saldo)} kg`)}">≠ saldo</span>` : '';
-  return `${pil} <b class="num">${fmtKg(p.kg)}</b>${dif}`;
+  return `${pil} <b class="num">${fmtKg(p.kg)}</b>${depois}`;
 }
 
 // Quadro à parte: lotes do pátio que não são de nenhum retorno do sistema (sucata, "Sem lote", "3º LOTE", lote sem retorno)
@@ -156,7 +154,7 @@ function colarDoPatio() {
           ${x.pesar.length ? `<div class="tab-wrap" style="max-height:34vh;overflow:auto"><table class="tab"><thead><tr><th>Retorno</th><th>Liga</th><th class="dir">No pátio (kg)</th><th class="dir">Kg verificado que vai ficar</th></tr></thead><tbody>
             ${x.pesar.map(w => `<tr><td><b>${esc(w.r.codigo)}</b></td><td>${esc(w.r.liga || '')}</td><td class="dir num">${fmtKg(w.patio)}</td><td class="dir num">${fmtKg(w.kg)}${w.kg !== w.patio ? ' <span class="mut" title="o que já saiu em corridas + o que está no pátio">(já usado + pátio)</span>' : ''}</td></tr>`).join('')}
             </tbody></table></div>` : '<p class="mut">Nenhum retorno sem peso para preencher.</p>'}
-          <p class="mut" style="font-size:12.5px">Retorno que já tem peso não muda: se o pátio tiver outro valor, aparece "≠ saldo" na lista.</p>`;
+          <p class="mut" style="font-size:12.5px">Cole a lista <b>inteira</b>: o saldo de cada retorno passa a ser o que está no pátio, e o retorno que não estiver nela fica com saldo 0. O kg verificado de quem já tem peso não muda.</p>`;
       };
     },
     botoes: [{ texto: 'Cancelar' }, { texto: 'Trazer para o sistema', cls: 'pri', acao: async () => {
@@ -288,8 +286,7 @@ function editarRetorno(r) {
         if (pref && cod.value.trim() && !cod.value.trim().startsWith(pref + '-') && cod.value.trim() !== pref
           && !confirm(`O PDF é da corrida ${pref}, mas este retorno é o ${cod.value.trim()}.\n\nUsar a análise deste PDF mesmo assim?`)) { st.textContent = ''; return; }
         if (pref && !cod.value.trim() && !cod.readOnly) {
-          const l = ligaDe(el.querySelector('#rLiga').value);
-          cod.value = l ? codigoRetornoDaCorrida(r2.corrida, l.nome) : pref + '-';
+          cod.value = codigoRetornoDaCorrida(r2.corrida);   // só refratário-anual
         }
         el.querySelectorAll('[data-el]').forEach(i => { const v = r2.analise[i.dataset.el]; if (v != null) i.value = String(v).replace('.', ','); });
         el.querySelector('#rRel').value = r2.relatorio || '';   // nunca fica o nº de outro laudo

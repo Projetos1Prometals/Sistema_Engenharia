@@ -61,3 +61,7 @@
 .bol-comp th,.bol-comp td{text-align:center;font-size:9.5pt;padding:1px 2px;height:5mm}
 .bol-comp th.bol-faixa-p{background:#fff;font-size:10pt;border-top:1.2pt solid #000}
 .bol-comp tr.azul th{background:#c5d9f1}
+/* campo com a unidade fixa escrita dentro (Temperatura: °C) */
+.com-unidade{position:relative;display:block}
+.com-unidade .ent{padding-right:40px}
+.com-unidade::after{content:attr(data-unidade);position:absolute;right:12px;top:50%;transform:translateY(-50%);color:var(--mut);font-size:14px;font-weight:600;letter-spacing:0;text-transform:none;pointer-events:none}

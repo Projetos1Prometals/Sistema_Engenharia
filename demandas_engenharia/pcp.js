@@ -10,8 +10,8 @@
 //  Chave de cada linha = pedido + código + descrição (+ nº da repetição: o PCP pode ter duas
 //  linhas iguais, ex.: pedido 552 com dois "DESENVOLVIMENTO").
 // =====================================================================
-import { hoje } from '../comum/casca.js?v=2.1.17';
-import { norm } from './base_demandas.js?v=2.1.17';
+import { hoje } from '../comum/casca.js?v=2.1.18';
+import { norm } from './base_demandas.js?v=2.1.18';
 
 // Com a coluna Prazo (tela do PCP): as outras são achadas pela posição dela (a última célula só
 // "dd/mm"), não contando da esquerda — a caixinha, o "—" da OP e a seleção começada no meio mudam a contagem.
