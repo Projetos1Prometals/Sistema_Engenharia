@@ -26,7 +26,7 @@ em português. Visão geral e passo a passo de instalação: `LEIA-ME.md`.
 
 ## Versão (cache do navegador)
 - **Um número só** para tudo: `VERSAO` em `comum/casca.js` = o `?v=` de **todos** os `import`, `<script>` e `<link>`
-  (hoje 2.1.15). Ao mudar qualquer .js/.css, suba a versão em todos de uma vez
+  (hoje 2.1.16). Ao mudar qualquer .js/.css, suba a versão em todos de uma vez
   (`sed -i -E "s/\?v=[0-9]+\.[0-9]+\.[0-9]+/?v=X.Y.Z/g"` nos .js/.html), para o navegador não misturar arquivos novos com
   antigos do cache (e `casca.js`/`banco.js` não virarem duas cópias, o que quebra o acesso carregado).
 
@@ -126,7 +126,8 @@ fundo branco, bordas pretas finas, cabeçalhos cinza.
   (LT-FO-023; dados fixos em `config.liga.priner`, botão "Dados do formulário").
 - Imprime com páginas nomeadas (`@page etiqueta` 100×50 mm, `@page folhaA4`, `@page folhaRetorno` = A4 sem margem);
   saquinho, retornos e formulário em botões separados (impressoras diferentes). Formato das fotos/docx que o usuário mandou — não mudar sem pedido.
-- Letras das etiquetas 10 × 5 aumentadas (pedido do usuário, 2026-12-10): saquinho com corrida 19pt (cabe "107 - 192" e "11/SET/2026");
+- Letras das etiquetas 10 × 5 aumentadas (pedido do usuário, 2026-12-10): saquinho com `.etq-grade` (auto · minmax(0,1fr) · auto), corrida e
+  material 20pt (material com mais de 6 letras, classe `longo`, 15pt), data 15pt; o **material sai em todas as linhas** (antes só quando mudava);
   retorno 10 × 5 (pedido do usuário, 2026-12-10: "310 e data maiores"): `.etq-grade` com colunas do tamanho do texto (auto 1fr auto),
   corrida 21pt, material 21pt (quebra a linha se for comprido), data 15pt, peso 22pt, cor 18pt; a meia folha A4 não muda. Testar no Chrome se mudar tamanho ou colunas (o texto que não cabe vira "…").
 

@@ -16,6 +16,13 @@
 .etq-ret:not(.etq-meia) .etq-lin b{margin-top:1mm;overflow:visible}
 .etq-ret:not(.etq-meia) .etq-lin.grande .etq-mat{font-size:21pt;white-space:normal;line-height:1.05}
 .etq-ret:not(.etq-meia) .etq-lin.grande .etq-data{font-size:15pt}
+/* saquinho: as mesmas colunas; o material sai em todas as linhas (pedido do usuário, 2026-12-10) e, se não couber, termina em "…" */
+.etq-saq .etq-grade{display:grid;grid-template-columns:auto minmax(0,1fr) auto;column-gap:2.5mm;align-items:center}
+.etq-saq .etq-grade>div{display:contents}
+.etq-saq .etq-lin b{margin-top:1mm;font-size:20pt}
+.etq-saq .etq-lin .etq-mat{font-size:20pt}
+.etq-saq .etq-lin .etq-mat.longo{font-size:15pt}   /* nome comprido ("A-532 (FB)"): letra menor para caber inteiro */
+.etq-saq .etq-lin .etq-data{font-size:15pt}
 .etq-ret .etq-lin.grande b:first-child{font-size:21pt}
 .etq-peso{font-size:22pt;font-weight:700;margin-top:2.5mm}
 .etq-cor{font-size:18pt;font-weight:700;margin-top:auto;display:flex;gap:2mm;align-items:flex-end}

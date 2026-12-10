@@ -31,11 +31,10 @@ export function etiquetasSaquinho(corridas, data) {
   const grupos = [];
   for (let i = 0; i < corridas.length; i += POR_ETIQUETA) grupos.push(corridas.slice(i, i + POR_ETIQUETA));
   return grupos.map(g => `<div class="etq etq-saq">
-    <div class="etq-cab"><span>Corrida</span><span>Material</span><span>Data</span></div>
+    <div class="etq-grade"><div class="etq-cab"><span>Corrida</span><span>Material</span><span>Data</span></div>
     ${g.map((c, i) => {
-      const mat = material(c), antes = i > 0 ? material(g[i - 1]) : null;
-      return `<div class="etq-lin"><b>${esc(corridaEtiqueta(c))}</b><b class="etq-mat">${mat !== antes ? esc(mat) : ''}</b><b class="etq-data">${i === 0 ? esc(dataEtiqueta(data)) : ''}</b></div>`;
-    }).join('')}
+      return `<div class="etq-lin"><b>${esc(corridaEtiqueta(c))}</b><b class="etq-mat${material(c).length > 6 ? ' longo' : ''}">${esc(material(c))}</b><b class="etq-data">${i === 0 ? esc(dataEtiqueta(data)) : ''}</b></div>`;
+    }).join('')}</div>
   </div>`);
 }
 
