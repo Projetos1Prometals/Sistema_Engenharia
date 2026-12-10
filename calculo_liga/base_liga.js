@@ -5,11 +5,11 @@
 //  Telas: corridas/, ficha_corrida/, amostras_dia/, retornos/, ligas_normas/,
 //  sucatas_ferroligas/ e sistema/configuracoes/.
 // =====================================================================
-import * as banco from '../comum/banco.js?v=2.1.12';
-import { montar, esc, fmt, podeEditar, podeVer, modoLeitura, semAcesso, aviso, endereco } from '../comum/casca.js?v=2.1.12';
-import { COL, acharLiga, saldos, normLiga, anoCorrida, corridaPrevista } from './calculo.js?v=2.1.12';
-import { LIGAS_INICIAIS, MATERIAIS_INICIAIS, CONFIG_INICIAL } from './dados_iniciais.js?v=2.1.12';
-import { corPadrao } from './etiquetas_amostras.js?v=2.1.12';
+import * as banco from '../comum/banco.js?v=2.1.14';
+import { montar, esc, fmt, podeEditar, podeVer, modoLeitura, semAcesso, aviso, endereco } from '../comum/casca.js?v=2.1.14';
+import { COL, acharLiga, saldos, normLiga, anoCorrida, corridaPrevista } from './calculo.js?v=2.1.14';
+import { LIGAS_INICIAIS, MATERIAIS_INICIAIS, MATERIAIS_NOVOS, CONFIG_INICIAL } from './dados_iniciais.js?v=2.1.14';
+import { corPadrao } from './etiquetas_amostras.js?v=2.1.14';
 
 // ---------------------------------------------------------------------
 // Estado (dados que chegam do banco)
@@ -121,16 +121,34 @@ async function semearSePreciso() {
   const confirmado = ['ligas', 'materiais', 'config'].every(k => S.servidor[k]);
   if (!confirmado) return;
   S.semeado = true;
+  const primeiro = !S.ligas.length || !S.materiais.length || !S.config;
   const ops = [];
   if (!S.ligas.length) LIGAS_INICIAIS.forEach((l, i) => { const { id, ...dados } = l; ops.push({ col: COL.ligas, id: id || normLiga(l.nome), dados: { ...dados, ordem: i } }); });
   // 2026-11: a liga "FB" passou a se chamar "A-532 (FB)" (o retorno continua 34-227-FB; o FB vira apelido)
   const fb = S.ligas.find(l => l.nome === 'FB');
+  // 2026-12: sucatas com código do NW que faltavam (uma vez só: a lista do que já entrou fica em config.materiaisSemeados;
+  // se o material já existe com o mesmo número no nome, só completa o código MP vazio)
+  if (S.config && podeEditar('config')) {
+    const feitos = S.config.materiaisSemeados || [];
+    const novos = MATERIAIS_NOVOS.filter(m => !feitos.includes(m.id));
+    if (novos.length) {
+      const num = s => (String(s || '').match(/\d{3,4}/) || [''])[0];
+      const ordem = Math.max(0, ...S.materiais.map(m => +m.ordem || 0)) + 1;
+      novos.forEach((m, i) => {
+        const ja = S.materiais.find(x => x.id === m.id || (x.tipo === m.tipo && num(x.nome) === num(m.nome)));
+        if (!ja) ops.push({ col: COL.materiais, id: m.id, dados: { ...m, ativo: true, ordem: ordem + i } });
+        else if (!ja.mp) ops.push({ col: COL.materiais, id: ja.id, dados: { ...semMeta(ja), mp: m.mp } });
+      });
+      ops.push({ col: COL.config, id: 'liga', dados: { ...semMeta(S.config), materiaisSemeados: [...feitos, ...novos.map(m => m.id)] } });
+    }
+  }
   if (fb && podeEditar('ligas')) ops.push({ col: COL.ligas, id: fb.id, dados: { ...semMeta(fb), nome: 'A-532 (FB)', apelidos: [...new Set(['FB', ...(fb.apelidos || [])])] } });
   if (!S.materiais.length) MATERIAIS_INICIAIS.forEach(m => ops.push({ col: COL.materiais, id: m.id, dados: m }));
   if (!S.config) ops.push({ col: COL.config, id: 'liga', dados: CONFIG_INICIAL });
   if (ops.length) {
     try { await banco.emLote(ops); } catch (e) { console.warn('semear', e); return; }
-    if (ops.length > 1 || !fb) aviso('Primeiro acesso: ligas, sucatas e ferroligas carregadas da planilha.');
+    if (primeiro) aviso('Primeiro acesso: ligas, sucatas e ferroligas carregadas da planilha.');
+    else if (ops.some(o => o.col === COL.materiais)) aviso('Sucatas atualizadas: SAE 310 (MP00413) e código MP da SAE 1045 (MP00085).');
   }
 }
 

@@ -1,10 +1,10 @@
 // =====================================================================
 //  calculo_liga/corridas/corridas.js — tela Corridas (lista)
 // =====================================================================
-import * as banco from '../../comum/banco.js?v=2.1.12';
-import { esc, fmtKg, fmtData, icone, podeVer, filtroDaTela, janela, aviso } from '../../comum/casca.js?v=2.1.12';
-import { COL, mesmaLiga, conferir, numeroCorrida, statusCorrida, temAnalise, corridaPrevista, idCorrida, lerOps, anoCorrida } from '../calculo.js?v=2.1.12';
-import { S, C, cfg, ligaDe, optLigas, url, iniciarTela, aoMudarDados, proximosNumeros, avancarContadores } from '../base_liga.js?v=2.1.12';
+import * as banco from '../../comum/banco.js?v=2.1.14';
+import { esc, fmtKg, fmtData, icone, podeVer, filtroDaTela, janela, aviso } from '../../comum/casca.js?v=2.1.14';
+import { COL, mesmaLiga, conferir, numeroCorrida, statusCorrida, temAnalise, corridaPrevista, idCorrida, lerOps, anoCorrida } from '../calculo.js?v=2.1.14';
+import { S, C, cfg, ligaDe, optLigas, url, iniciarTela, aoMudarDados, proximosNumeros, avancarContadores } from '../base_liga.js?v=2.1.14';
 
 const f = filtroDaTela('corridas', { chip: 'todas', liga: '', q: '' });
 iniciarTela({ tela: 'corridas', trilha: ['Cálculo de Liga', 'Corridas'], desenhar });

@@ -2,17 +2,18 @@
    calculo_liga/amostras_dia/amostras_dia.css — etiquetas 10 x 5 cm, etiquetas
    dos retornos (meia folha A4) e formulário A4 do laboratório, na tela e impressos
    ===================================================================== */
-.etq{width:100mm;height:50mm;box-sizing:border-box;padding:3mm 4mm;font-family:Arial,Helvetica,sans-serif;color:#000;background:#fff;overflow:hidden;display:flex;flex-direction:column}
-.etq-cab,.etq-lin{display:grid;grid-template-columns:34% 38% 28%;align-items:center}
-.etq-cab span{font-size:12pt;font-weight:700}
+.etq{width:100mm;height:50mm;box-sizing:border-box;padding:2.5mm 3mm;line-height:1.15;font-family:Arial,Helvetica,sans-serif;color:#000;background:#fff;overflow:hidden;display:flex;flex-direction:column}
+.etq-cab,.etq-lin{display:grid;grid-template-columns:33% 39% 28%;align-items:center}
+.etq-cab span{font-size:13pt;font-weight:700}
 .etq-cab span:nth-child(2),.etq-cab span:nth-child(3),.etq-lin .etq-mat,.etq-lin .etq-data{text-align:center}
-.etq-lin{margin-top:1.2mm}
-.etq-lin b{font-size:15pt;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.etq-lin .etq-mat{font-size:12.5pt}
-.etq-lin .etq-data{font-size:10.5pt}
-.etq-ret .etq-lin.grande b:first-child{font-size:19pt}
-.etq-peso{font-size:16pt;font-weight:700;margin-top:2.5mm}
-.etq-cor{font-size:12pt;font-weight:700;margin-top:auto;display:flex;gap:2mm;align-items:flex-end}
+.etq-lin{margin-top:1mm}
+.etq-lin b{font-size:19pt;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.etq-lin .etq-mat{font-size:16pt}
+.etq-lin .etq-data{font-size:12pt}
+.etq-ret .etq-cab,.etq-ret .etq-lin{grid-template-columns:38% 34% 28%}
+.etq-ret .etq-lin.grande b:first-child{font-size:21pt}
+.etq-peso{font-size:22pt;font-weight:700;margin-top:2.5mm}
+.etq-cor{font-size:18pt;font-weight:700;margin-top:auto;display:flex;gap:2mm;align-items:flex-end}
 .etq-branco{display:inline-block;width:45mm;border-bottom:0.3mm solid #000}
 /* etiqueta do retorno em meia folha A4 (duas por folha, cortar na linha tracejada) */
 .pg-meia{width:210mm;height:296mm;background:#fff;box-sizing:border-box;overflow:hidden}

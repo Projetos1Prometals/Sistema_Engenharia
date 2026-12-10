@@ -26,7 +26,7 @@ em português. Visão geral e passo a passo de instalação: `LEIA-ME.md`.
 
 ## Versão (cache do navegador)
 - **Um número só** para tudo: `VERSAO` em `comum/casca.js` = o `?v=` de **todos** os `import`, `<script>` e `<link>`
-  (hoje 2.1.12). Ao mudar qualquer .js/.css, suba a versão em todos de uma vez
+  (hoje 2.1.14). Ao mudar qualquer .js/.css, suba a versão em todos de uma vez
   (`sed -i -E "s/\?v=[0-9]+\.[0-9]+\.[0-9]+/?v=X.Y.Z/g"` nos .js/.html), para o navegador não misturar arquivos novos com
   antigos do cache (e `casca.js`/`banco.js` não virarem duas cópias, o que quebra o acesso carregado).
 
@@ -43,6 +43,10 @@ em português. Visão geral e passo a passo de instalação: `LEIA-ME.md`.
   (paleta categórica de referência, passo do modo escuro e do claro); dica ao passar o mouse; clique na coluna abre as corridas.
   **Rankings** embaixo (`desenharRankings()`, pedido do usuário, 2026-12-09): Sucatas e Ferroligas mais usadas (kg) e Ligas mais
   fundidas (kg de carga + nº de corridas; some com filtro de liga), maior em cima, até 12 (o resto vira "Outros", que não dita a escala).
+- **Sucatas novas** (2026-12-09): `MATERIAIS_NOVOS` em `dados_iniciais.js` (SAE 310 = MP00413, SAE 1045 = MP00085; teores típicos)
+  entram uma vez só ao abrir o módulo (`config.liga.materiaisSemeados`); se já houver material com o mesmo número, só completa o MP vazio.
+  Até 2026 a sucata 310 ia somada no "Retorno kg" da Controle (fórmula `=272,6+350`, sem ordem): **não** é separada na importação
+  (decisão do usuário); de 2027 em diante lança-se a SAE 310 na ficha.
 - "Entrada manual" (`corrida.manuais`) aparece na tela como **"Retorno manual"** (pedido do usuário, 2026-12-09; só o nome).
 - Listas de Corridas e de Retornos: em sequência do nº da corrida (ano, nº anual, maior primeiro). O retorno usa a corrida
   ligada ou, nos da planilha, a de mesmo nº refratário + anual. Configurações do módulo: `sistema/configuracoes/` (usa `base_liga.js`).
@@ -120,6 +124,8 @@ fundo branco, bordas pretas finas, cabeçalhos cinza.
   (LT-FO-023; dados fixos em `config.liga.priner`, botão "Dados do formulário").
 - Imprime com páginas nomeadas (`@page etiqueta` 100×50 mm, `@page folhaA4`, `@page folhaRetorno` = A4 sem margem);
   saquinho, retornos e formulário em botões separados (impressoras diferentes). Formato das fotos/docx que o usuário mandou — não mudar sem pedido.
+- Letras das etiquetas 10 × 5 aumentadas (pedido do usuário, 2026-12-10): saquinho com corrida 19pt (cabe "107 - 192" e "11/SET/2026");
+  retorno com corrida 21pt, peso 22pt, cor 18pt. Testar no Chrome se mudar tamanho ou colunas (o texto que não cabe vira "…").
 
 ### Importação das planilhas (Sistema → Configurações) — `importar_planilhas.js`
 - **Calculo de Ligas (.xlsm)** → `lerPlanilha`: ligas, retornos (Dados Retorno), corridas da aba
