@@ -42,8 +42,8 @@ export function etiquetasSaquinho(corridas, data) {
 // ---------- etiqueta do retorno (uma por corrida; 10 x 5 cm ou, com meia = true, meia folha A4) ----------
 export function etiquetaRetorno(c, cor, meia) {
   return `<div class="etq etq-ret${meia ? ' etq-meia' : ''}">
-    <div class="etq-cab"><span>Corrida</span><span>Material</span><span>Data</span></div>
-    <div class="etq-lin grande"><b>${esc(corridaEtiqueta(c))}</b><b class="etq-mat">${esc(material(c))}</b><b class="etq-data">${esc(dataEtiqueta(c.data))}</b></div>
+    <div class="etq-grade"><div class="etq-cab"><span>Corrida</span><span>Material</span><span>Data</span></div>
+    <div class="etq-lin grande"><b>${esc(corridaEtiqueta(c))}</b><b class="etq-mat">${esc(material(c))}</b><b class="etq-data">${esc(dataEtiqueta(c.data))}</b></div></div>
     <div class="etq-peso">Peso:</div>
     <div class="etq-cor">COR: ${cor ? esc(cor) : '<span class="etq-branco"></span>'}</div>
   </div>`;

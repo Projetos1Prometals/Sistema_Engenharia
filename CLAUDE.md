@@ -26,7 +26,7 @@ em português. Visão geral e passo a passo de instalação: `LEIA-ME.md`.
 
 ## Versão (cache do navegador)
 - **Um número só** para tudo: `VERSAO` em `comum/casca.js` = o `?v=` de **todos** os `import`, `<script>` e `<link>`
-  (hoje 2.1.14). Ao mudar qualquer .js/.css, suba a versão em todos de uma vez
+  (hoje 2.1.15). Ao mudar qualquer .js/.css, suba a versão em todos de uma vez
   (`sed -i -E "s/\?v=[0-9]+\.[0-9]+\.[0-9]+/?v=X.Y.Z/g"` nos .js/.html), para o navegador não misturar arquivos novos com
   antigos do cache (e `casca.js`/`banco.js` não virarem duas cópias, o que quebra o acesso carregado).
 
@@ -48,6 +48,8 @@ em português. Visão geral e passo a passo de instalação: `LEIA-ME.md`.
   Até 2026 a sucata 310 ia somada no "Retorno kg" da Controle (fórmula `=272,6+350`, sem ordem): **não** é separada na importação
   (decisão do usuário); de 2027 em diante lança-se a SAE 310 na ficha.
 - "Entrada manual" (`corrida.manuais`) aparece na tela como **"Retorno manual"** (pedido do usuário, 2026-12-09; só o nome).
+- Tela Retornos mostra sempre **todos** (os chips Com saldo, Sem peso, Sem análise e Zerados saíram a pedido do usuário, 2026-12-10;
+  os KPIs ficaram só como contagem, sem clique); filtros: liga e busca.
 - Listas de Corridas e de Retornos: em sequência do nº da corrida (ano, nº anual, maior primeiro). O retorno usa a corrida
   ligada ou, nos da planilha, a de mesmo nº refratário + anual. Configurações do módulo: `sistema/configuracoes/` (usa `base_liga.js`).
 
@@ -86,7 +88,7 @@ Cada item de `corrida.retornos` é `{ codigo, kg, recarga }`:
 
 ### Retorno automático (`retornoAutomatico()` em `ficha_corrida/ficha_corrida.js`)
 - Toda corrida **do sistema** (não as importadas e não as previstas) gera/atualiza o seu retorno ao ser salva: código
-  `ref-anual-LIGA` (liga com sigla entre parênteses usa só a sigla: "A-532 (FB)" → `34-227-FB`, `siglaLiga()`), `kgVerificado` 0 até pesar (tela Retornos, filtro "Sem peso"), análise = lida do PDF
+  `ref-anual-LIGA` (liga com sigla entre parênteses usa só a sigla: "A-532 (FB)" → `34-227-FB`, `siglaLiga()`), `kgVerificado` 0 até pesar (tela Retornos: KPI "Sem peso verificado"), análise = lida do PDF
   do laboratório **no retorno** (vale mais que `corrida.real`, que só existe nas corridas antigas importadas), `auto: true`, `corridaId`. O código fica em `corrida.retornoGerado`.
 - A ficha da corrida **não** tem mais o quadro do laboratório (a corrida sai antes do resultado): ficou só "Retorno e certificado". Status, tabela Norma × composição, boletim e certificado usam a análise do retorno gerado e, sem ela, `corrida.real`.
 - Se a liga/número mudar, ou a corrida for excluída, o retorno automático é renomeado/apagado **só** se ainda
@@ -125,7 +127,8 @@ fundo branco, bordas pretas finas, cabeçalhos cinza.
 - Imprime com páginas nomeadas (`@page etiqueta` 100×50 mm, `@page folhaA4`, `@page folhaRetorno` = A4 sem margem);
   saquinho, retornos e formulário em botões separados (impressoras diferentes). Formato das fotos/docx que o usuário mandou — não mudar sem pedido.
 - Letras das etiquetas 10 × 5 aumentadas (pedido do usuário, 2026-12-10): saquinho com corrida 19pt (cabe "107 - 192" e "11/SET/2026");
-  retorno com corrida 21pt, peso 22pt, cor 18pt. Testar no Chrome se mudar tamanho ou colunas (o texto que não cabe vira "…").
+  retorno 10 × 5 (pedido do usuário, 2026-12-10: "310 e data maiores"): `.etq-grade` com colunas do tamanho do texto (auto 1fr auto),
+  corrida 21pt, material 21pt (quebra a linha se for comprido), data 15pt, peso 22pt, cor 18pt; a meia folha A4 não muda. Testar no Chrome se mudar tamanho ou colunas (o texto que não cabe vira "…").
 
 ### Importação das planilhas (Sistema → Configurações) — `importar_planilhas.js`
 - **Calculo de Ligas (.xlsm)** → `lerPlanilha`: ligas, retornos (Dados Retorno), corridas da aba

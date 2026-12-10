@@ -2,14 +2,14 @@
 //  calculo_liga/retornos/retornos.js — tela Retornos
 //  Análise do laboratório (PDF) e saldo de cada retorno.
 // =====================================================================
-import * as banco from '../../comum/banco.js?v=2.1.14';
-import { aviso, janela, esc, num, fmtKg, fmtData, icone, podeEditar, endereco, filtroDaTela } from '../../comum/casca.js?v=2.1.14';
-import { ELEMENTOS, ELEMENTOS_LAB_EXTRA, COL, mesmaLiga, codigoRetornoDaCorrida, temAnalise, anoCorrida } from '../calculo.js?v=2.1.14';
-import { lerLaudoOuAvisar } from '../laudo.js?v=2.1.14';
-import { criarCertificadosAuto, codigoRetornoDoCert, COL_CERTS } from '../../certificados/auto.js?v=2.1.14';
-import { S, C, ED, ligaDe, semMeta, ent, entNum, optLigas, fmtComp, url, iniciarTela, aoMudarDados } from '../base_liga.js?v=2.1.14';
+import * as banco from '../../comum/banco.js?v=2.1.15';
+import { aviso, janela, esc, num, fmtKg, fmtData, icone, podeEditar, endereco, filtroDaTela } from '../../comum/casca.js?v=2.1.15';
+import { ELEMENTOS, ELEMENTOS_LAB_EXTRA, COL, mesmaLiga, codigoRetornoDaCorrida, temAnalise, anoCorrida } from '../calculo.js?v=2.1.15';
+import { lerLaudoOuAvisar } from '../laudo.js?v=2.1.15';
+import { criarCertificadosAuto, codigoRetornoDoCert, COL_CERTS } from '../../certificados/auto.js?v=2.1.15';
+import { S, C, ED, ligaDe, semMeta, ent, entNum, optLigas, fmtComp, url, iniciarTela, aoMudarDados } from '../base_liga.js?v=2.1.15';
 
-const f = filtroDaTela('retornos', { chip: 'saldo', liga: '', q: '' });
+const f = filtroDaTela('retornos', { liga: '', q: '' });   // mostra sempre todos (os chips Com saldo, Sem peso, Sem análise e Zerados saíram a pedido do usuário, 2026-12-10)
 iniciarTela({ tela: 'retornos', trilha: ['Cálculo de Liga', 'Retornos'], desenhar });
 
 function desenhar() {
@@ -20,7 +20,6 @@ function desenhar() {
     </div>
     <div class="kpis" id="kpis"></div>
     <div class="cartao livre"><div class="corpo" style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
-      <div class="fichas" id="chips"></div>
       <select class="ent" id="fLiga" style="width:auto;min-width:150px">${optLigas(f.liga, 'Todas as ligas')}</select>
       <div class="busca">${icone('busca')}<input class="ent" id="fq" placeholder="Buscar código, liga ou relatório…" value="${esc(f.q)}"></div>
     </div></div>
@@ -28,8 +27,6 @@ function desenhar() {
   C.querySelector('#btNovoRet').onclick = () => editarRetorno(null);
   C.querySelector('#fLiga').onchange = e => { f.liga = e.target.value; atualizar(); };
   C.querySelector('#fq').oninput = e => { f.q = e.target.value; atualizar(); };
-  C.querySelector('#chips').onclick = e => { const b = e.target.closest('[data-chip]'); if (b) { f.chip = b.dataset.chip; atualizar(); } };
-  C.querySelector('#kpis').onclick = e => { const b = e.target.closest('[data-chip]'); if (b) { f.chip = b.dataset.chip; atualizar(); } };
   C.querySelector('#tabela').onclick = e => { const tr = e.target.closest('tr[data-cod]'); if (tr) editarRetorno(S.retPorCod.get(tr.dataset.cod)); };
 
   function atualizar() {
@@ -37,20 +34,14 @@ function desenhar() {
     const comSaldo = linhas.filter(x => x.s.saldo > 0.05);
     const semPeso = linhas.filter(x => !(+x.r.kgVerificado));
     const semAnalise = linhas.filter(x => !temAnalise(x.r.analise));
-    const kpi = (chip, n, rot, cls) => `<button class="kpi ${cls} ${f.chip === chip ? 'sel' : ''}" data-chip="${chip}"><b>${n}</b><span>${rot}</span></button>`;
+    const kpi = (n, rot, cls) => `<div class="kpi ${cls}"><b>${n}</b><span>${rot}</span></div>`;
     C.querySelector('#kpis').innerHTML =
-      kpi('saldo', comSaldo.length, 'Retornos com saldo', 'verde') +
+      kpi(comSaldo.length, 'Retornos com saldo', 'verde') +
       `<div class="kpi lar"><b>${fmtKg(comSaldo.reduce((s, x) => s + x.s.saldo, 0))}</b><span>Kg em saldo</span></div>` +
-      kpi('sempeso', semPeso.length, 'Sem peso verificado', 'amar') +
-      kpi('semanalise', semAnalise.length, 'Sem análise', 'verm');
-    const chips = [['saldo', 'Com saldo'], ['todos', 'Todos'], ['sempeso', 'Sem peso'], ['semanalise', 'Sem análise'], ['zerados', 'Zerados']];
-    C.querySelector('#chips').innerHTML = chips.map(([k, t]) => `<button class="ficha ${f.chip === k ? 'sel' : ''}" data-chip="${k}">${t}</button>`).join('');
+      kpi(semPeso.length, 'Sem peso verificado', 'amar') +
+      kpi(semAnalise.length, 'Sem análise', 'verm');
     const q = f.q.trim().toLowerCase();
     let lista = linhas.filter(x => {
-      if (f.chip === 'saldo' && !(x.s.saldo > 0.05)) return false;
-      if (f.chip === 'sempeso' && +x.r.kgVerificado) return false;
-      if (f.chip === 'semanalise' && temAnalise(x.r.analise)) return false;
-      if (f.chip === 'zerados' && !(+x.r.kgVerificado && x.s.saldo <= 0.05)) return false;
       if (f.liga && !mesmaLiga(S.ligas, x.r.liga, f.liga)) return false;
       if (q && ![x.r.codigo, x.r.liga, x.r.relatorio].join(' ').toLowerCase().includes(q)) return false;
       return true;

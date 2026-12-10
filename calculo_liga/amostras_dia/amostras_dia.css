@@ -10,7 +10,12 @@
 .etq-lin b{font-size:19pt;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .etq-lin .etq-mat{font-size:16pt}
 .etq-lin .etq-data{font-size:12pt}
-.etq-ret .etq-cab,.etq-ret .etq-lin{grid-template-columns:38% 34% 28%}
+/* retorno 10 x 5: colunas do tamanho do texto (corrida e data inteiras), o material fica com o resto e quebra a linha se precisar */
+.etq-ret:not(.etq-meia) .etq-grade{display:grid;grid-template-columns:auto 1fr auto;column-gap:2.5mm;align-items:center}
+.etq-ret:not(.etq-meia) .etq-grade>div{display:contents}
+.etq-ret:not(.etq-meia) .etq-lin b{margin-top:1mm;overflow:visible}
+.etq-ret:not(.etq-meia) .etq-lin.grande .etq-mat{font-size:21pt;white-space:normal;line-height:1.05}
+.etq-ret:not(.etq-meia) .etq-lin.grande .etq-data{font-size:15pt}
 .etq-ret .etq-lin.grande b:first-child{font-size:21pt}
 .etq-peso{font-size:22pt;font-weight:700;margin-top:2.5mm}
 .etq-cor{font-size:18pt;font-weight:700;margin-top:auto;display:flex;gap:2mm;align-items:flex-end}
