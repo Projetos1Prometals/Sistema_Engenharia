@@ -5,12 +5,12 @@
 //  Telas: corridas/, ficha_corrida/, amostras_dia/, retornos/, ligas_normas/,
 //  sucatas_ferroligas/ e sistema/configuracoes/.
 // =====================================================================
-import * as banco from '../comum/banco.js?v=2.1.19';
-import { montar, esc, fmt, podeEditar, podeVer, modoLeitura, semAcesso, aviso, endereco } from '../comum/casca.js?v=2.1.19';
-import { COL, acharLiga, saldos, normLiga, anoCorrida, corridaPrevista, planoUnificarRetornos } from './calculo.js?v=2.1.19';
-import { aplicarPatio, depoisDoPatio } from './patio.js?v=2.1.19';
-import { LIGAS_INICIAIS, MATERIAIS_INICIAIS, MATERIAIS_NOVOS, CONFIG_INICIAL } from './dados_iniciais.js?v=2.1.19';
-import { corPadrao } from './etiquetas_amostras.js?v=2.1.19';
+import * as banco from '../comum/banco.js?v=2.1.20';
+import { montar, esc, fmt, podeEditar, podeVer, modoLeitura, semAcesso, aviso, endereco } from '../comum/casca.js?v=2.1.20';
+import { COL, acharLiga, saldos, normLiga, anoCorrida, corridaPrevista, planoUnificarRetornos } from './calculo.js?v=2.1.20';
+import { aplicarPatio, depoisDoPatio, refDoRetorno } from './patio.js?v=2.1.20';
+import { LIGAS_INICIAIS, MATERIAIS_INICIAIS, MATERIAIS_NOVOS, CONFIG_INICIAL } from './dados_iniciais.js?v=2.1.20';
+import { corPadrao } from './etiquetas_amostras.js?v=2.1.20';
 
 // ---------------------------------------------------------------------
 // Estado (dados que chegam do banco)
@@ -147,6 +147,8 @@ async function unificarRetornos() {
 
 // O uso desta corrida já está descontado no saldo? Com lista do pátio, só o das corridas fundidas depois dela.
 export const usoNoSaldo = c => !S.patio || depoisDoPatio(c, S.patio);
+// O uso deste retorno pela corrida já está descontado? Com peso no pátio digitado à mão, conta a partir dele.
+export const usoNoSaldoDoRetorno = (c, codigo) => !S.patio || !!(c && c.fundidaEm && c.fundidaEm > refDoRetorno(S.retPorCod.get(codigo), S.patio));
 
 // Primeira vez (banco vazio): grava ligas, sucatas/ferroligas e configuração da planilha.
 // Só decide depois que o servidor confirmar que está vazio, para nunca sobrescrever dados reais.

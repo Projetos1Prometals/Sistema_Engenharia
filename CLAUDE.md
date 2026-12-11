@@ -26,7 +26,7 @@ em português. Visão geral e passo a passo de instalação: `LEIA-ME.md`.
 
 ## Versão (cache do navegador)
 - **Um número só** para tudo: `VERSAO` em `comum/casca.js` = o `?v=` de **todos** os `import`, `<script>` e `<link>`
-  (hoje 2.1.19). Ao mudar qualquer .js/.css, suba a versão em todos de uma vez
+  (hoje 2.1.20). Ao mudar qualquer .js/.css, suba a versão em todos de uma vez
   (`sed -i -E "s/\?v=[0-9]+\.[0-9]+\.[0-9]+/?v=X.Y.Z/g"` nos .js/.html), para o navegador não misturar arquivos novos com
   antigos do cache (e `casca.js`/`banco.js` não virarem duas cópias, o que quebra o acesso carregado).
 
@@ -64,6 +64,13 @@ em português. Visão geral e passo a passo de instalação: `LEIA-ME.md`.
   com carga (nova ou prevista recebendo carga; as antigas não têm = já no pátio). Ficha: `usoOriginal()` só devolve o uso se ele
   estava descontado (`usoNoSaldo()`); sucata mostra "pátio X kg" (`sucataNoPatio()`: "SAE 430" ↔ "430", só dono Prometals, menos o
   uso posterior). `S.patio` entra no carregamento da base (`chegou('patio')`; erro de leitura = segue sem pátio).
+  **Romaneio** (pedido do usuário, 2026-12-11): o romaneio tira o retorno do pátio antes de a corrida ser lançada → com o pátio colado ele fica
+  com saldo 0. A ficha mostra os retornos da mesma liga sem saldo no grupo "Já retirados do pátio (romaneio)" (escolhe e digita o peso do
+  romaneio no Solicitado; aviso amarelo, não vermelho). O saldo com pátio nunca fica negativo (`Math.max(0, …)` em `aplicarPatio()`).
+  **Peso no pátio à mão** (pedido do usuário, 2026-12-11): na janela do retorno, campo "No pátio (kg)" fechado (vem da lista); "Mudar" abre para
+  digitar → `retorno.patioManual = { kg, em }`, que vale enquanto for mais novo que a lista colada (`manualValendo()`, `refDoRetorno()` em
+  `patio.js`; saldo = esse kg − uso das corridas fundidas depois dele; `usoNoSaldoDoRetorno()` na ficha). Colar a lista de novo ou
+  "Voltar à lista do pátio" volta a valer a lista. Coluna "No pátio" mostra "à mão".
 - **Um retorno por corrida** (2026-12-10): código só `ref-anual` (`codigoRetornoDaCorrida()`, `codigoBase()`). `unificarRetornos()`
   (base, ao abrir, quem edita retornos/corridas, dados do servidor) roda `planoUnificarRetornos()`: tira a liga dos códigos e junta
   "6-269" + "6-269-SFK" num só (fica o de código sem liga ou o mais completo; completa peso, análise, relatório, PDF, corridaId,

@@ -9,7 +9,7 @@
 //    CF8M · 45-238 (235,6)  Prometals  51,0  531,0
 //  O lote "49-242" é a corrida (refratário-anual) do retorno "49-242-CF8M".
 // =====================================================================
-import { mesmaLiga } from './calculo.js?v=2.1.19';
+import { mesmaLiga } from './calculo.js?v=2.1.20';
 
 const REC = /^\s*([A-Z]{2,5}-\d{1,5})\b/i;                                  // BER-001, TAM-005, BAG-017
 const ENDER = /^R\d+-[A-Z]\d+$/i;                                           // R1-A7
@@ -82,6 +82,12 @@ export function juntarComRetornos(itens, retornos, ligas) {
 // ---------------------------------------------------------------------
 export const depoisDoPatio = (c, patio) => !!(patio && c && c.fundidaEm && c.fundidaEm > patio.em);
 
+// Peso no pátio digitado à mão no retorno (pedido do usuário, 2026-12-11: o romaneio mexeu e a lista ainda não foi colada de novo):
+// retorno.patioManual = { kg, em }. Vale enquanto for mais novo que a lista colada; colar a lista de novo volta a valer a lista.
+export const manualValendo = (r, patio) => !!(r && r.patioManual && patio && r.patioManual.em > patio.em);
+// Momento do estoque deste retorno: o do peso à mão ou o da lista do pátio
+export const refDoRetorno = (r, patio) => manualValendo(r, patio) ? r.patioManual.em : patio && patio.em;
+
 export function aplicarPatio(mapa, retornos, patio, ligas) {
   if (!patio || !patio.itens) return null;
   const j = juntarComRetornos(patio.itens, retornos, ligas);
@@ -89,8 +95,12 @@ export function aplicarPatio(mapa, retornos, patio, ligas) {
     const s = mapa.get(r.codigo);
     if (!s) continue;
     const p = j.porRetorno.get(r.codigo) || null;
-    const depois = s.usos.filter(u => u.fundidaEm && u.fundidaEm > patio.em).reduce((t, u) => t + u.kg + u.recarga, 0);
-    Object.assign(s, { saldoCalculado: s.saldo, patio: p, usadoDepois: r1(depois), saldo: r1((p ? p.kg : 0) - depois) });
+    const manual = manualValendo(r, patio) ? r.patioManual : null;
+    const ref = manual ? manual.em : patio.em;
+    const depois = s.usos.filter(u => u.fundidaEm && u.fundidaEm > ref).reduce((t, u) => t + u.kg + u.recarga, 0);
+    const kg = manual ? +manual.kg || 0 : p ? p.kg : 0;
+    Object.assign(s, { saldoCalculado: s.saldo, patio: p, patioManual: manual, usadoDepois: r1(depois), saldo: r1(Math.max(0, kg - depois)) });
+    // nunca negativo: retorno que o romaneio tirou do pátio antes de a corrida ser lançada já está fora da lista
   }
   return j;
 }

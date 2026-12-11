@@ -2,13 +2,13 @@
 //  calculo_liga/retornos/retornos.js — tela Retornos
 //  Análise do laboratório (PDF) e saldo de cada retorno.
 // =====================================================================
-import * as banco from '../../comum/banco.js?v=2.1.19';
-import { aviso, janela, esc, num, fmtKg, fmtData, icone, podeEditar, endereco, filtroDaTela } from '../../comum/casca.js?v=2.1.19';
-import { ELEMENTOS, ELEMENTOS_LAB_EXTRA, COL, mesmaLiga, codigoRetornoDaCorrida, temAnalise, anoCorrida } from '../calculo.js?v=2.1.19';
-import { lerLaudoOuAvisar } from '../laudo.js?v=2.1.19';
-import { criarCertificadosAuto, codigoRetornoDoCert, COL_CERTS } from '../../certificados/auto.js?v=2.1.19';
-import { S, C, ED, ligaDe, semMeta, ent, entNum, optLigas, fmtComp, url, iniciarTela, aoMudarDados } from '../base_liga.js?v=2.1.19';
-import { lerPatio, juntarComRetornos } from '../patio.js?v=2.1.19';
+import * as banco from '../../comum/banco.js?v=2.1.20';
+import { aviso, janela, esc, num, fmtKg, fmtData, icone, podeEditar, endereco, filtroDaTela } from '../../comum/casca.js?v=2.1.20';
+import { ELEMENTOS, ELEMENTOS_LAB_EXTRA, COL, mesmaLiga, codigoRetornoDaCorrida, temAnalise, anoCorrida } from '../calculo.js?v=2.1.20';
+import { lerLaudoOuAvisar } from '../laudo.js?v=2.1.20';
+import { criarCertificadosAuto, codigoRetornoDoCert, COL_CERTS } from '../../certificados/auto.js?v=2.1.20';
+import { S, C, ED, ligaDe, semMeta, ent, entNum, optLigas, fmtComp, url, iniciarTela, aoMudarDados } from '../base_liga.js?v=2.1.20';
+import { lerPatio, juntarComRetornos, manualValendo } from '../patio.js?v=2.1.20';
 
 const f = filtroDaTela('retornos', { liga: '', q: '' });   // mostra sempre todos (os chips Com saldo, Sem peso, Sem análise e Zerados saíram a pedido do usuário, 2026-12-10)
 // Pátio de sucata e retorno (o outro sistema): S.patio = última lista colada (eng_config/patio; patio.js), lida em base_liga.js.
@@ -98,6 +98,7 @@ function desenhar() {
 // Célula "No pátio": recipientes (endereço) e kg lá; o saldo = isso − o que corridas lançadas depois da leitura usaram
 function celPatio(p, r, s) {
   const depois = s.usadoDepois ? ` <span class="mut" title="Usado por corridas lançadas depois da leitura do pátio">− ${fmtKg(s.usadoDepois)} depois</span>` : '';
+  if (s.patioManual) return `<span class="pilula" title="Peso digitado à mão em ${esc(fmtQuando(s.patioManual.em))}; vale até a próxima lista do pátio colada">à mão</span> <b class="num">${fmtKg(s.patioManual.kg)}</b>${depois}`;
   if (!p) return `<span class="mut">—</span>${depois}`;
   const pil = p.itens.map(i => `<span class="pilula" title="${esc(`${i.tipo} · ${i.liga} · ${i.lote} · ${fmtKg(i.kg)} kg${i.dono ? ' · ' + i.dono : ''}`)}">${esc(i.recipiente)}${i.endereco ? ' · ' + esc(i.endereco) : ''}</span>`).join(' ');
   return `${pil} <b class="num">${fmtKg(p.kg)}</b>${depois}`;
@@ -203,6 +204,18 @@ function editarRetorno(r) {
         <label class="campo">Nº relatório de ensaio${ent('id="rRel"', r.relatorio)}</label>
         <label class="campo">Kg verificado${entNum('id="rKg"', r.kgVerificado || '')}</label>
       </div>
+      ${!novo && S.patio ? (() => {
+        // Peso no pátio: fechado (vem da lista colada); "Mudar" abre para digitar o peso à mão (romaneio que mexeu)
+        const man = manualValendo(r, S.patio) ? r.patioManual : null;
+        const kgP = man ? +man.kg || 0 : (s.patio ? s.patio.kg : 0);
+        const de = man ? `digitado à mão em ${esc(fmtQuando(man.em))} — vale até a próxima lista do pátio colada` : `da lista do pátio de ${esc(fmtQuando(S.patio.em))}${s.patio ? '' : ' (não está lá)'}`;
+        return `<div class="linha-campos" style="align-items:flex-end;margin-top:6px">
+          <label class="campo" style="max-width:180px">No pátio (kg)${entNum(`id="rPatio" readonly data-orig="${kgP}"`, kgP)}</label>
+          <button class="btn peq so-ed" id="btMudarPatio" type="button" title="O romaneio mexeu e a lista do pátio ainda não foi colada de novo: digite o peso que está lá">${icone('cadeado')} Mudar</button>
+          ${man ? `<button class="btn peq so-ed" id="btVoltarPatio" type="button">Voltar à lista do pátio</button>` : ''}
+          <span class="mut" id="rPatioDe" style="font-size:12.5px;padding-bottom:8px">${de}</span>
+        </div>`;
+      })() : ''}
       ${+r.baixaPlanilha ? `<p class="mut">Baixa que já vinha da planilha (coluna "Utilizado"): <b>${fmtKg(r.baixaPlanilha)} kg</b>.</p>` : ''}
       <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:16px 0 6px">
         <h4 style="margin:0">Análise do laboratório (%)</h4>
@@ -239,6 +252,9 @@ function editarRetorno(r) {
         const dados = { ...semMeta(r), codigo, liga: el.querySelector('#rLiga').value, relatorio: el.querySelector('#rRel').value.trim(),
           kgVerificado: num(el.querySelector('#rKg').value) || 0, analise, obs: el.querySelector('#rObs').value, origem: r.origem || 'sistema' };
         if (laudo) dados.laudo = { chave: laudo.chave, nome: laudo.nome, tamanho: laudo.tamanho, em: laudo.em }; else delete dados.laudo;
+        const ip = el.querySelector('#rPatio');
+        if (ip && ip.dataset.voltar) delete dados.patioManual;
+        else if (ip && !ip.readOnly && num(ip.value) !== num(ip.dataset.orig)) dados.patioManual = { kg: num(ip.value) || 0, em: new Date().toISOString() };
         if (!novo && id !== r.id) banco.apagar(COL.retornos, r.id);
         banco.salvar(COL.retornos, id, dados);
         aviso('Retorno ' + codigo + ' salvo.');
@@ -256,6 +272,10 @@ function editarRetorno(r) {
       } },
     ],
     aoAbrir: el => {
+      const ip = el.querySelector('#rPatio');
+      const btM = el.querySelector('#btMudarPatio'), btV = el.querySelector('#btVoltarPatio');
+      if (btM) btM.onclick = () => { ip.readOnly = false; delete ip.dataset.voltar; ip.focus(); ip.select(); el.querySelector('#rPatioDe').textContent = 'digite o peso que está no pátio agora e clique em Salvar'; };
+      if (btV) btV.onclick = () => { ip.readOnly = true; ip.dataset.voltar = '1'; ip.value = fmtKg(s.patio ? s.patio.kg : 0); el.querySelector('#rPatioDe').textContent = 'ao Salvar, volta a valer a lista do pátio'; };
       // Certificados que seguem a análise deste retorno (o escolhido no certificado ou o da corrida ligada)
       if (!novo) banco.lerColecao(COL_CERTS).then(certs => {
         const ligados = certs.filter(c => codigoRetornoDoCert(c, { corridas: S.corridas, retornos: S.retornos }) === r.codigo);

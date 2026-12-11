@@ -2,12 +2,12 @@
 //  modelos_clientes/ficha_modelo/ficha_modelo.js — ficha do modelo de cliente
 //  (dados, fotos e histórico). ?id=<id do modelo>
 // =====================================================================
-import { definirTrilha, esc, fmtData, icone, parametro, janela, aviso } from '../../comum/casca.js?v=2.1.19';
-import { S, ED, url, iniciarTela, mostrar, bt, rotuloCli, tagSit, eventosDoModelo, fato, htmlFotosPorTipo, htmlFotosSaida, linhaDoTempo, registrarAcoes } from '../base_mcli.js?v=2.1.19';
-import { faseDaFoto } from '../fotos.js?v=2.1.19';
-import { sessaoInstrucao, temSessaoGuardada } from '../instrucao.js?v=2.1.19';
-import { puxarDoModelo, janelaLoginInstrucao, faltasNaIP } from '../sincronizar_ip.js?v=2.1.19';
-import { fmtDataHora } from '../folha_devolucao.js?v=2.1.19';
+import { definirTrilha, esc, fmtData, icone, parametro, janela, aviso } from '../../comum/casca.js?v=2.1.20';
+import { S, ED, url, iniciarTela, mostrar, bt, rotuloCli, tagSit, eventosDoModelo, fato, htmlFotosPorTipo, htmlFotosSaida, linhaDoTempo, registrarAcoes } from '../base_mcli.js?v=2.1.20';
+import { faseDaFoto } from '../fotos.js?v=2.1.20';
+import { sessaoInstrucao, temSessaoGuardada } from '../instrucao.js?v=2.1.20';
+import { puxarDoModelo, janelaLoginInstrucao, faltasNaIP } from '../sincronizar_ip.js?v=2.1.20';
+import { fmtDataHora } from '../folha_devolucao.js?v=2.1.20';
 
 iniciarTela({ menu: 'mcli-modelos', desenhar: () => paginaModelo(parametro('id')) });
 

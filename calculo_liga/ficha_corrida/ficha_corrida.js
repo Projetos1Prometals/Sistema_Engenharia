@@ -3,14 +3,14 @@
 //  (equivalente à aba PREENCHIMENTO + boletim + laboratório)
 //  ?id=<id da corrida>; sem id = nova corrida.
 // =====================================================================
-import * as banco from '../../comum/banco.js?v=2.1.19';
-import { definirTrilha, aviso, janela, esc, num, fmt, fmtKg, hoje, icone, podeEditar, endereco, parametro, ir } from '../../comum/casca.js?v=2.1.19';
+import * as banco from '../../comum/banco.js?v=2.1.20';
+import { definirTrilha, aviso, janela, esc, num, fmt, fmtKg, hoje, icone, podeEditar, endereco, parametro, ir } from '../../comum/casca.js?v=2.1.20';
 import {
   ELEMENTOS, ELEMENTOS_LAB_EXTRA, COL, mesmaLiga, calcular, situacaoElemento, numeroCorrida, codigoRetornoDaCorrida, idCorrida,
   lerOps, temAnalise, normLiga, baixaDoRetorno, anoCorrida, corridaPrevista,
-} from '../calculo.js?v=2.1.19';
-import { S, C, ED, cfg, proximosNumeros, avancarContadores, ligaDe, sucatas, ferroligas, semMeta, ent, entNum, optLigas, fmtComp, url, iniciarTela, aoMudarDados, usoNoSaldo } from '../base_liga.js?v=2.1.19';
-import { sucataNoPatio } from '../patio.js?v=2.1.19';
+} from '../calculo.js?v=2.1.20';
+import { S, C, ED, cfg, proximosNumeros, avancarContadores, ligaDe, sucatas, ferroligas, semMeta, ent, entNum, optLigas, fmtComp, url, iniciarTela, aoMudarDados, usoNoSaldo, usoNoSaldoDoRetorno } from '../base_liga.js?v=2.1.20';
+import { sucataNoPatio } from '../patio.js?v=2.1.20';
 
 let editor = null;     // corrida aberta: { id, d (rascunho), sujo }
 iniciarTela({
@@ -196,7 +196,7 @@ function paginaCorrida(id) {
   }
   // kg que esta corrida já tirava do retorno (solicitado + recarga), para não contar duas vezes ao editar
   function usoOriginal(codigo) {
-    if (!orig || orig.origem === 'planilha' || !usoNoSaldo(orig)) return 0;   // com lista do pátio: só se o uso dela já saiu do saldo
+    if (!orig || orig.origem === 'planilha' || !usoNoSaldoDoRetorno(orig, codigo)) return 0;   // com lista do pátio: só se o uso dela já saiu do saldo
     return (orig.retornos || []).filter(r => r.codigo === codigo).reduce((s, r) => s + baixaDoRetorno(r), 0);
   }
   // Quanto do retorno esta corrida pode usar (saldo atual + o que ela mesma já tinha tirado)
@@ -220,7 +220,12 @@ function paginaCorrida(id) {
       .filter(x => x.saldo > 0.05 || d.retornos.some(u => u.codigo === x.r.codigo));
     const mesma = disponiveis.filter(x => ligaAtual && mesmaLiga(S.ligas, x.r.liga, ligaAtual));
     const outras = disponiveis.filter(x => !mesma.includes(x));
-    const opt = (x, sel) => `<option value="${esc(x.r.codigo)}" ${sel === x.r.codigo ? 'selected' : ''}>${esc(x.r.codigo)} — ${fmtKg(x.saldo)} kg</option>`;
+    // Retornos da mesma liga sem saldo: o romaneio já tirou do pátio antes de a corrida ser lançada (pedido do usuário, 2026-12-11).
+    // Aparecem à parte; o peso do romaneio é digitado no Solicitado.
+    const retirados = ligaAtual ? S.retornos.filter(r => mesmaLiga(S.ligas, r.liga, ligaAtual) && !disponiveis.some(x => x.r === r))
+      .map(r => ({ r, saldo: 0, n: String(r.codigo).match(/\d+/g) || [] }))
+      .sort((a, b) => (+b.n[0] || 0) - (+a.n[0] || 0) || (+b.n[1] || 0) - (+a.n[1] || 0)).slice(0, 40) : [];
+    const opt = (x, sel) => `<option value="${esc(x.r.codigo)}" ${sel === x.r.codigo ? 'selected' : ''}>${esc(x.r.codigo)} — ${x.saldo > 0.05 ? fmtKg(x.saldo) + ' kg' : (S.patio ? 'fora do pátio' : 'sem saldo')}</option>`;
     box.innerHTML = `<div class="linha-ret cab-ret"><span>Retorno</span><span>Solicitado (kg)</span><span>Recarga (kg)</span><span></span></div>` + d.retornos.map((u, i) => {
       const conhecido = !u.codigo || S.retPorCod.has(u.codigo);
       return `<div class="linha-ret">
@@ -229,6 +234,7 @@ function paginaCorrida(id) {
           ${!conhecido ? `<option value="${esc(u.codigo)}" selected>${esc(u.codigo)} (não cadastrado)</option>` : ''}
           ${mesma.length ? `<optgroup label="Mesma liga (${esc(ligaAtual)})">${mesma.map(x => opt(x, u.codigo)).join('')}</optgroup>` : ''}
           ${outras.length ? `<optgroup label="${ligaAtual ? 'Outras ligas' : 'Retornos com saldo'}">${outras.map(x => opt(x, u.codigo)).join('')}</optgroup>` : ''}
+          ${retirados.length ? `<optgroup label="${S.patio ? 'Já retirados do pátio (romaneio)' : 'Sem saldo'} — ${esc(ligaAtual)}">${retirados.map(x => opt(x, u.codigo)).join('')}</optgroup>` : ''}
         </select>
         ${entNum(`data-ret="${i}" data-k="kg" placeholder="solicitado" title="Solicitado (kg): entra no forno e na composição"`, u.kg)}
         ${entNum(`data-ret="${i}" data-k="recarga" placeholder="recarga" title="Recarga (kg): separada pelo forneiro; não entra no forno, mas sai do saldo"`, u.recarga)}
@@ -326,7 +332,11 @@ function paginaCorrida(id) {
       const partes = [];
       if (r && temAnalise(r.analise)) partes.push(['C', 'Si', 'Cr', 'Ni', 'Mo'].filter(e => r.analise[e] != null).map(e => `${e} ${fmtComp(r.analise[e])}`).join(' · '));
       else partes.push('<span class="txt-amar">sem análise do laboratório</span>');
-      if (!ed.importada) {
+      if (!ed.importada && disp <= 0.05 && S.patio) {
+        // já saiu do pátio (romaneio): vale o peso que o romaneio mandou, sem aviso de saldo
+        partes.push(`<span class="txt-amar">fora do pátio (já retirado pelo romaneio)${baixa ? '' : ': digite o peso do romaneio no Solicitado'}</span>`);
+        if (u.recarga) partes.push(`recarga ${fmtKg(u.recarga)} kg fora do forno`);
+      } else if (!ed.importada) {
         partes.push(`disponível ${fmtKg(disp)} kg`);
         if (u.recarga) partes.push(`recarga ${fmtKg(u.recarga)} kg fora do forno`);
         if (baixa > disp + 0.05) {
