@@ -1,11 +1,11 @@
 // =====================================================================
 //  calculo_liga/corridas/corridas.js — tela Corridas (lista)
 // =====================================================================
-import * as banco from '../../comum/banco.js?v=2.1.22';
-import { esc, fmtKg, fmtData, icone, podeVer, filtroDaTela, janela, aviso } from '../../comum/casca.js?v=2.1.22';
-import { COL, mesmaLiga, conferir, numeroCorrida, statusCorrida, temAnalise, corridaPrevista, idCorrida, lerOps, anoCorrida } from '../calculo.js?v=2.1.22';
-import { S, C, cfg, ligaDe, optLigas, url, iniciarTela, aoMudarDados, proximosNumeros, avancarContadores, semMeta } from '../base_liga.js?v=2.1.22';
-import { lerHistoricoFs, juntarComCorridas } from '../historico_fs.js?v=2.1.22';
+import * as banco from '../../comum/banco.js?v=2.1.23';
+import { esc, fmtKg, fmtData, icone, podeVer, filtroDaTela, janela, aviso } from '../../comum/casca.js?v=2.1.23';
+import { COL, mesmaLiga, conferir, numeroCorrida, statusCorrida, temAnalise, corridaPrevista, idCorrida, lerOps, anoCorrida } from '../calculo.js?v=2.1.23';
+import { S, C, cfg, ligaDe, optLigas, url, iniciarTela, aoMudarDados, proximosNumeros, avancarContadores, semMeta } from '../base_liga.js?v=2.1.23';
+import { lerHistoricoFs, juntarComCorridas } from '../historico_fs.js?v=2.1.23';
 
 const f = filtroDaTela('corridas', { liga: '', q: '' });   // mostra sempre todas (os chips Aguardando, Fora da norma, Previstas e Histórico saíram a pedido do usuário, 2026-12-10)
 iniciarTela({ tela: 'corridas', trilha: ['Cálculo de Liga', 'Corridas'], desenhar });

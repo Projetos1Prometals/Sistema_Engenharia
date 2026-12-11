@@ -26,7 +26,7 @@ em português. Visão geral e passo a passo de instalação: `LEIA-ME.md`.
 
 ## Versão (cache do navegador)
 - **Um número só** para tudo: `VERSAO` em `comum/casca.js` = o `?v=` de **todos** os `import`, `<script>` e `<link>`
-  (hoje 2.1.22). Ao mudar qualquer .js/.css, suba a versão em todos de uma vez
+  (hoje 2.1.23). Ao mudar qualquer .js/.css, suba a versão em todos de uma vez
   (`sed -i -E "s/\?v=[0-9]+\.[0-9]+\.[0-9]+/?v=X.Y.Z/g"` nos .js/.html), para o navegador não misturar arquivos novos com
   antigos do cache (e `casca.js`/`banco.js` não virarem duas cópias, o que quebra o acesso carregado).
 
@@ -303,7 +303,9 @@ fundo branco, bordas pretas finas, cabeçalhos cinza.
   nomes "Demandas" na coluna e "Demanda" no campo. Os cartões dessa versão podem ter `semana`, que é ignorado.)
 - **Cartão e relatório: só o que a impressão do PCP mostra** — OP, Pedido, Cliente, Código, Descrição, Qtd, Liga (`camposPcp()`);
   **sem data de entrega**. Demanda `origem` `'pcp'` ou `'interna'` (layout da fábrica, melhorias…: só o campo "Demanda" = `titulo`).
-  Janela da demanda: dados do PCP (só ver), status, observação e "O que foi feito" (`andamentos` sem `auto`, data = hoje).
+  Janela da demanda: dados do PCP (só ver), Coluna (o status do quadro), observação e **"Status"** (antes "O que foi feito"; pedido do usuário,
+  2026-12-11: `andamentos` sem `auto`, data = hoje). O último status (`ultimoStatus()`) aparece no cartão e na impressão (relatório: os da
+  semana ou, sem eles, o último — também na parte 4. Demandas; `statusDa()` em `relatorio.js`).
 - **PCP** (`pcp.js`): por enquanto **colagem** (cartão Engenharia → selecionar → Ctrl+C → "Colar do PCP"). Aceita a tabela da tela
   (OP · Pedido · Cliente · Código · Descrição · Qtd · Liga · Prazo · Moldes · Peso · Processo; colunas achadas pela do **Prazo**,
   a última célula só "dd/mm", não contando da esquerda — a caixinha, o "—" da OP e a seleção começada no meio mudam a contagem;

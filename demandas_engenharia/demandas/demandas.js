@@ -5,11 +5,11 @@
 //  mostra (OP, Pedido, Cliente, Código, Descrição, Qtd, Liga). Sem data de entrega.
 //  Botões: Relatório da semana (relatorio.js), Colar do PCP (pcp.js) e Nova demanda (interna).
 // =====================================================================
-import * as banco from '../../comum/banco.js?v=2.1.22';
-import { aviso, janela, esc, icone, filtroDaTela } from '../../comum/casca.js?v=2.1.22';
-import { S, C, ED, COL, STATUS, iniciarTela, aoMudarDados, abrirDemanda, aplicarStatus, gravar, clone, colunaDe, camposPcp, norm } from '../base_demandas.js?v=2.1.22';
-import { lerColagem, juntarComPcp } from '../pcp.js?v=2.1.22';
-import { abrirRelatorio } from '../relatorio.js?v=2.1.22';
+import * as banco from '../../comum/banco.js?v=2.1.23';
+import { aviso, janela, esc, icone, filtroDaTela } from '../../comum/casca.js?v=2.1.23';
+import { S, C, ED, COL, STATUS, iniciarTela, aoMudarDados, abrirDemanda, aplicarStatus, gravar, clone, colunaDe, camposPcp, norm, ultimoStatus, dm } from '../base_demandas.js?v=2.1.23';
+import { lerColagem, juntarComPcp } from '../pcp.js?v=2.1.23';
+import { abrirRelatorio } from '../relatorio.js?v=2.1.23';
 
 const f = filtroDaTela('demandas', { q: '', todasConcluidas: false });
 const MAX_CONCLUIDAS = 15;          // na coluna Concluído, só as mais recentes (o resto com "mostrar todas")
@@ -20,7 +20,7 @@ aoMudarDados(() => atualizar());
 function pagina() {
   C.innerHTML = `
     <div class="cab">
-      <div class="cresce"><h1 class="titulo">Demandas da Engenharia</h1><p class="sub">Arraste o cartão para mudar o status. Clique no cartão para escrever o que foi feito.</p></div>
+      <div class="cresce"><h1 class="titulo">Demandas da Engenharia</h1><p class="sub">Arraste o cartão para mudar o status. Clique no cartão para escrever o status.</p></div>
       <button class="btn" id="btRel">${icone('documento')} Relatório da semana</button>
       <button class="btn so-ed" id="btPcp">${icone('subir')} Colar do PCP</button>
       <button class="btn pri so-ed" id="btNova">${icone('mais')} Nova demanda</button>
@@ -82,6 +82,7 @@ function cartao(d) {
     ${pcp ? `<span class="cli">${esc(c.cliente)}</span>
       <small>${esc(['Ped. ' + (c.pedido || '-'), c.op && 'OP ' + c.op, c.codigo, c.qtd && 'Qtd ' + c.qtd, c.liga].filter(Boolean).join(' · '))}</small>`
       : '<small><span class="pilula">Interna</span></small>'}
+    ${(st => st ? `<small class="st-d"><b>${esc(dm(st.data))}</b> ${esc(st.texto)}</small>` : '')(ultimoStatus(d))}
     ${d.foraDoPcp ? '<small class="fora">fora do PCP</small>' : ''}
   </article>`;
 }

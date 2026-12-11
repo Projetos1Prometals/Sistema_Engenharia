@@ -7,9 +7,9 @@
 //  Código · Descrição · Qtd · Liga); embaixo da descrição, o que foi feito na semana.
 //  Imprimir (A4) ou Copiar texto (e-mail, WhatsApp).
 // =====================================================================
-import * as banco from '../comum/banco.js?v=2.1.22';
-import { aviso, janela, esc, icone, fmtData, hoje } from '../comum/casca.js?v=2.1.22';
-import { S, ED, COL, colunaDe, camposPcp, feitosNa, semanaDe, naSemana, textoSemana, dm } from './base_demandas.js?v=2.1.22';
+import * as banco from '../comum/banco.js?v=2.1.23';
+import { aviso, janela, esc, icone, fmtData, hoje } from '../comum/casca.js?v=2.1.23';
+import { S, ED, COL, colunaDe, camposPcp, feitosNa, ultimoStatus, semanaDe, naSemana, textoSemana, dm } from './base_demandas.js?v=2.1.23';
 
 function partes(sem) {
   const porPedido = (a, b) => String(camposPcp(a).pedido).localeCompare(String(camposPcp(b).pedido), 'pt', { numeric: true });
@@ -22,14 +22,22 @@ function partes(sem) {
   ];
 }
 
+// Status que sai na folha (pedido do usuário, 2026-12-11): os escritos na semana ou, sem eles, o último escrito
+function statusDa(d, sem, daSemana) {
+  const f = daSemana ? feitosNa(d, sem) : [];
+  if (f.length) return f;
+  const u = ultimoStatus(d);
+  return u ? [u] : [];
+}
+
 function tabela(lista, sem, comFeitos) {
   if (!lista.length) return '<p class="rel-vazio">Nenhuma.</p>';
   return `<table class="rel-tab"><thead><tr><th>#</th><th>OP</th><th>Pedido</th><th>Cliente</th><th>Código</th><th>Descrição</th><th>Qtd</th><th>Liga</th></tr></thead><tbody>
     ${lista.map((d, i) => {
       const c = camposPcp(d);
-      const f = comFeitos ? feitosNa(d, sem) : [];
+      const f = statusDa(d, sem, comFeitos);
       return `<tr><td class="cen">${i + 1}</td><td>${esc(c.op || '-')}</td><td>${esc(c.pedido || '-')}</td><td>${esc(c.cliente || '-')}</td><td>${esc(c.codigo || '-')}</td>
-        <td>${esc(c.descricao)}${d.observacao ? `<div class="rel-obs">${esc(d.observacao)}</div>` : ''}${f.length ? `<ul class="rel-feitos">${f.map(a => `<li><b>${esc(dm(a.data))}</b> ${esc(a.texto)}</li>`).join('')}</ul>` : ''}</td>
+        <td>${esc(c.descricao)}${d.observacao ? `<div class="rel-obs">${esc(d.observacao)}</div>` : ''}${f.length ? `<div class="rel-status"><b>Status:</b></div><ul class="rel-feitos">${f.map(a => `<li><b>${esc(dm(a.data))}</b> ${esc(a.texto)}</li>`).join('')}</ul>` : ''}</td>
         <td class="cen">${esc(c.qtd || '-')}</td><td>${esc(c.liga || '-')}</td></tr>`;
     }).join('')}</tbody></table>`;
 }
@@ -86,7 +94,7 @@ function copiar(sem, obs) {
     p.lista.forEach(d => {
       const c = camposPcp(d);
       L.push('• ' + [c.pedido && 'Ped. ' + c.pedido, c.cliente, c.codigo, c.descricao, c.liga].filter(Boolean).join(' · ') + (d.observacao ? ' — ' + d.observacao : ''));
-      if (p.feitos) feitosNa(d, sem).forEach(a => L.push(`   - ${dm(a.data)} ${a.texto}`));
+      statusDa(d, sem, p.feitos).forEach(a => L.push(`   - Status ${dm(a.data)}: ${a.texto}`));
     });
     if (!p.lista.length) L.push('(nenhuma)');
   });

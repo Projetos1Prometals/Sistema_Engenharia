@@ -29,6 +29,7 @@
 .rel-tab td:nth-child(5){white-space:nowrap}
 .rel-obs{font-style:italic;color:#444;font-size:11px}
 .rel-feitos{margin:2px 0 0;padding-left:16px;font-size:11px;color:#333}
+.rel-status{margin-top:2px;font-size:11px;color:#222}
 .rel-vazio{color:#777;font-style:italic;margin:2px 0}
 .rel-rod{margin-top:16px;font-size:10px;color:#666;text-align:right}
 #areaRelatorio{display:none}

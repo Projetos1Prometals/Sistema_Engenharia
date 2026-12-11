@@ -5,9 +5,9 @@
 //  Mesmas colunas da planilha de controle.
 //  Conta só o que entra no forno: retorno = Solicitado (a recarga não entra).
 // =====================================================================
-import { esc, fmtKg, fmtData, icone, aviso, filtroDaTela } from '../../comum/casca.js?v=2.1.22';
-import { mesmaLiga, numeroCorrida, corridaPrevista } from '../calculo.js?v=2.1.22';
-import { S, C, optLigas, url, iniciarTela, aoMudarDados, ligaDe } from '../base_liga.js?v=2.1.22';
+import { esc, fmtKg, fmtData, icone, aviso, filtroDaTela } from '../../comum/casca.js?v=2.1.23';
+import { mesmaLiga, numeroCorrida, corridaPrevista } from '../calculo.js?v=2.1.23';
+import { S, C, optLigas, url, iniciarTela, aoMudarDados, ligaDe } from '../base_liga.js?v=2.1.23';
 
 const anoAtual = String(new Date().getFullYear());
 const f = filtroDaTela('consumo', { por: 'mes', ano: anoAtual, liga: '', planilha: true });

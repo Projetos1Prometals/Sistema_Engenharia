@@ -15,8 +15,8 @@
 //  As do PCP entram pela colagem da tabela do PCP (pcp.js); as internas (layout,
 //  melhorias…) são criadas aqui. "O que foi feito" (andamentos sem auto) vai para o relatório.
 // =====================================================================
-import * as banco from '../comum/banco.js?v=2.1.22';
-import { montar, aviso, janela, esc, fmtData, hoje, podeEditar, podeVer, semAcesso, endereco, modoLeitura } from '../comum/casca.js?v=2.1.22';
+import * as banco from '../comum/banco.js?v=2.1.23';
+import { montar, aviso, janela, esc, fmtData, hoje, podeEditar, podeVer, semAcesso, endereco, modoLeitura } from '../comum/casca.js?v=2.1.23';
 
 export const COL = { demandas: 'eng_demandas', semanas: 'eng_demandas_semanas' };
 export const TELA = 'demandas';
@@ -95,6 +95,8 @@ export const camposPcp = d => {
 };
 export const feitosNa = (d, sem) => (d.andamentos || []).filter(a => !a.auto && (!sem || naSemana(a.data, sem)))
   .sort((a, b) => String(a.data).localeCompare(String(b.data)));
+// Último status escrito (o antigo "O que foi feito"; pedido do usuário, 2026-12-11: aparece no cartão e na impressão)
+export const ultimoStatus = d => feitosNa(d).slice(-1)[0] || null;
 const quem = () => { const u = banco.usuario(); return u ? u.email : ''; };
 
 // Troca o status (grava no andamento, para o relatório saber quando mudou)
@@ -136,12 +138,12 @@ export function abrirDemanda(existente, novaStatus = 'a_fazer') {
           ${d.foraDoPcp ? '<p class="mut" style="margin:6px 0 0">Esta demanda não está mais na lista do PCP.</p>' : ''}`
         : `<label class="campo">Demanda<input class="ent" id="dTitulo" value="${esc(d.titulo || '')}" placeholder="Ex.: Layout novo da moldagem"></label>`}
       <div class="dem-linha">
-        <label class="campo">Status<select class="ent" id="dStatus">${STATUS.map(s => `<option value="${s.id}" ${col === s.id ? 'selected' : ''}>${s.nome}</option>`).join('')}</select></label>
+        <label class="campo">Coluna<select class="ent" id="dStatus">${STATUS.map(s => `<option value="${s.id}" ${col === s.id ? 'selected' : ''}>${s.nome}</option>`).join('')}</select></label>
         <label class="campo" style="flex:1">Observação<input class="ent" id="dObs" value="${esc(d.observacao || '')}" placeholder="Ex.: aguardando desenho do cliente"></label>
       </div>
       <div class="dem-and">
-        <div class="h">O que foi feito</div>
-        ${ED ? `<div class="dem-and-novo"><input class="ent" id="aTexto" placeholder="Ex.: desenho da caixa de macho pronto"><button class="btn" id="aAdd">Registrar</button></div>` : ''}
+        <div class="h">Status</div>
+        ${ED ? `<div class="dem-and-novo"><input class="ent" id="aTexto" placeholder="Ex.: desenho da caixa de macho pronto"><button class="btn" id="aAdd">Registrar status</button></div>` : ''}
         <ul id="aLista">${listaAnd()}</ul>
       </div>`,
     aoAbrir: el => {
