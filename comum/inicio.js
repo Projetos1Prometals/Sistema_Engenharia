@@ -1,10 +1,10 @@
 // =====================================================================
 //  comum/inicio.js — tela de entrada (login) e visão geral dos módulos
 // =====================================================================
-import * as banco from './banco.js?v=2.1.18';
-import { montar, icone, esc, aviso, aplicarTema, podeVer, TELAS_LIGA, TELAS_MODELOS, ADMINS } from './casca.js?v=2.1.18';
-import { COL, saldos, statusCorrida, acharLiga } from '../calculo_liga/calculo.js?v=2.1.18';
-import { aplicarPatio } from '../calculo_liga/patio.js?v=2.1.18';
+import * as banco from './banco.js?v=2.1.19';
+import { montar, icone, esc, aviso, aplicarTema, podeVer, TELAS_LIGA, TELAS_MODELOS, ADMINS } from './casca.js?v=2.1.19';
+import { COL, saldos, statusCorrida, acharLiga } from '../calculo_liga/calculo.js?v=2.1.19';
+import { aplicarPatio } from '../calculo_liga/patio.js?v=2.1.19';
 
 // Primeira tela de cada módulo que a pessoa pode ver (o cartão do módulo abre nela)
 const PAG_LIGA = {

@@ -5,12 +5,12 @@
 //  Telas: corridas/, ficha_corrida/, amostras_dia/, retornos/, ligas_normas/,
 //  sucatas_ferroligas/ e sistema/configuracoes/.
 // =====================================================================
-import * as banco from '../comum/banco.js?v=2.1.18';
-import { montar, esc, fmt, podeEditar, podeVer, modoLeitura, semAcesso, aviso, endereco } from '../comum/casca.js?v=2.1.18';
-import { COL, acharLiga, saldos, normLiga, anoCorrida, corridaPrevista, planoUnificarRetornos } from './calculo.js?v=2.1.18';
-import { aplicarPatio, depoisDoPatio } from './patio.js?v=2.1.18';
-import { LIGAS_INICIAIS, MATERIAIS_INICIAIS, MATERIAIS_NOVOS, CONFIG_INICIAL } from './dados_iniciais.js?v=2.1.18';
-import { corPadrao } from './etiquetas_amostras.js?v=2.1.18';
+import * as banco from '../comum/banco.js?v=2.1.19';
+import { montar, esc, fmt, podeEditar, podeVer, modoLeitura, semAcesso, aviso, endereco } from '../comum/casca.js?v=2.1.19';
+import { COL, acharLiga, saldos, normLiga, anoCorrida, corridaPrevista, planoUnificarRetornos } from './calculo.js?v=2.1.19';
+import { aplicarPatio, depoisDoPatio } from './patio.js?v=2.1.19';
+import { LIGAS_INICIAIS, MATERIAIS_INICIAIS, MATERIAIS_NOVOS, CONFIG_INICIAL } from './dados_iniciais.js?v=2.1.19';
+import { corPadrao } from './etiquetas_amostras.js?v=2.1.19';
 
 // ---------------------------------------------------------------------
 // Estado (dados que chegam do banco)

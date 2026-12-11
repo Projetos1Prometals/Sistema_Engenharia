@@ -9,7 +9,7 @@
 //    CF8M · 45-238 (235,6)  Prometals  51,0  531,0
 //  O lote "49-242" é a corrida (refratário-anual) do retorno "49-242-CF8M".
 // =====================================================================
-import { mesmaLiga } from './calculo.js?v=2.1.18';
+import { mesmaLiga } from './calculo.js?v=2.1.19';
 
 const REC = /^\s*([A-Z]{2,5}-\d{1,5})\b/i;                                  // BER-001, TAM-005, BAG-017
 const ENDER = /^R\d+-[A-Z]\d+$/i;                                           // R1-A7

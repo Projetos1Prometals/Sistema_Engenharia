@@ -148,10 +148,11 @@ export function codigoRetornoDaCorrida(c) {
   return `${c.refratario ?? ''}-${c.anual ?? ''}`.replace(/^-+|-+$/g, '');
 }
 // "15-278-SFK", "15 - 278" → "15-278"; código que não é de corrida → null
-export const codigoBase = cod => { const m = String(cod || '').match(/^\s*(\d+)\s*-\s*(\d+)\s*(?:-.*)?$/); return m ? `${+m[1]}-${+m[2]}` : null; };
+export const codigoBase = cod => { const m = String(cod || '').match(/^\s*(\d+)\s*-\s*(\d+)(?:\D.*)?$/); return m ? `${+m[1]}-${+m[2]}` : null; };
 
 // Junta os retornos da mesma corrida num só, com o código sem a liga ("15-278-SFK" → "15-278").
-// Não junta quando as ligas são diferentes (corridas de anos diferentes com o mesmo nº): esses ficam como estão.
+// Toda corrida tem um retorno só (pedido do usuário, 2026-12-11): junta mesmo com ligas diferentes; a liga que fica é a
+// da corrida com aquele refratário-anual (ou, sem ela, a do retorno que fica).
 // Devolve { ops, troca } — ops para banco.emLote (retornos, corridas e certificados que apontavam para o código antigo).
 export function planoUnificarRetornos({ retornos, corridas, certs = [], ligas, idSeguro, colCerts }) {
   const grupos = new Map();
@@ -161,8 +162,6 @@ export function planoUnificarRetornos({ retornos, corridas, certs = [], ligas, i
   const ops = [], troca = new Map();
   for (const [base, rs] of grupos) {
     if (rs.length === 1 && rs[0].codigo === base) continue;
-    const comLiga = rs.filter(r => r.liga);
-    if (comLiga.some(r => !mesmaLiga(ligas, r.liga, comLiga[0].liga))) continue;
     const ord = [...rs].sort((a, b) => (b.codigo === base) - (a.codigo === base) || peso(b) - peso(a));
     const m = sem(ord[0]);
     for (const o of ord.slice(1)) {
@@ -177,6 +176,9 @@ export function planoUnificarRetornos({ retornos, corridas, certs = [], ligas, i
       if (o.obs && !String(m.obs || '').includes(o.obs)) m.obs = [m.obs, o.obs].filter(Boolean).join(' · ');
       if (o.origem === 'sistema') m.origem = 'sistema';
     }
+    const cor = corridas.filter(c => !corridaPrevista(c) && codigoRetornoDaCorrida(c) === base)
+      .sort((a, b) => String(b.data || '').localeCompare(String(a.data || '')))[0];
+    if (cor && cor.liga) m.liga = cor.liga;
     m.codigo = base;
     const id = idSeguro(base);
     ops.push({ col: COL.retornos, id, dados: m });
