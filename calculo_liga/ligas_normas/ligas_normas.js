@@ -2,10 +2,10 @@
 //  calculo_liga/ligas_normas/ligas_normas.js — tela Ligas e normas
 //  Faixa mínima e máxima de cada elemento; usada na corrida, no boletim e nos certificados.
 // =====================================================================
-import * as banco from '../../comum/banco.js?v=2.1.20';
-import { aviso, janela, esc, num, icone } from '../../comum/casca.js?v=2.1.20';
-import { ELEMENTOS, COL, mesmaLiga, normLiga } from '../calculo.js?v=2.1.20';
-import { S, C, ED, corPadraoLiga, semMeta, ent, entNum, fmtFaixa, iniciarTela, aoMudarDados } from '../base_liga.js?v=2.1.20';
+import * as banco from '../../comum/banco.js?v=2.1.21';
+import { aviso, janela, esc, num, icone } from '../../comum/casca.js?v=2.1.21';
+import { ELEMENTOS, COL, mesmaLiga, normLiga } from '../calculo.js?v=2.1.21';
+import { S, C, ED, corPadraoLiga, semMeta, ent, entNum, fmtFaixa, iniciarTela, aoMudarDados } from '../base_liga.js?v=2.1.21';
 
 iniciarTela({ tela: 'ligas', trilha: ['Cálculo de Liga', 'Ligas e normas'], desenhar });
 

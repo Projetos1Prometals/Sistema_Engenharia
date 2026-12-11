@@ -3,14 +3,14 @@
 //  (equivalente à aba PREENCHIMENTO + boletim + laboratório)
 //  ?id=<id da corrida>; sem id = nova corrida.
 // =====================================================================
-import * as banco from '../../comum/banco.js?v=2.1.20';
-import { definirTrilha, aviso, janela, esc, num, fmt, fmtKg, hoje, icone, podeEditar, endereco, parametro, ir } from '../../comum/casca.js?v=2.1.20';
+import * as banco from '../../comum/banco.js?v=2.1.21';
+import { definirTrilha, aviso, janela, esc, num, fmt, fmtKg, hoje, icone, podeEditar, endereco, parametro, ir } from '../../comum/casca.js?v=2.1.21';
 import {
   ELEMENTOS, ELEMENTOS_LAB_EXTRA, COL, mesmaLiga, calcular, situacaoElemento, numeroCorrida, codigoRetornoDaCorrida, idCorrida,
   lerOps, temAnalise, normLiga, baixaDoRetorno, anoCorrida, corridaPrevista,
-} from '../calculo.js?v=2.1.20';
-import { S, C, ED, cfg, proximosNumeros, avancarContadores, ligaDe, sucatas, ferroligas, semMeta, ent, entNum, optLigas, fmtComp, url, iniciarTela, aoMudarDados, usoNoSaldo, usoNoSaldoDoRetorno } from '../base_liga.js?v=2.1.20';
-import { sucataNoPatio } from '../patio.js?v=2.1.20';
+} from '../calculo.js?v=2.1.21';
+import { S, C, ED, cfg, proximosNumeros, avancarContadores, ligaDe, sucatas, ferroligas, semMeta, ent, entNum, optLigas, fmtComp, url, iniciarTela, aoMudarDados, usoNoSaldo, usoNoSaldoDoRetorno } from '../base_liga.js?v=2.1.21';
+import { sucataNoPatio } from '../patio.js?v=2.1.21';
 
 let editor = null;     // corrida aberta: { id, d (rascunho), sujo }
 iniciarTela({
@@ -556,6 +556,7 @@ function htmlBoletim(n, calc, liga, est, carga) {
       <tr>${ELEMENTOS.map(e => celComp(fmt((est || {})[e] || 0, 2))).join('')}</tr>
       <tr>${ELEMENTOS.map(e => celComp(real && real[e] != null ? fmtComp(real[e]) : '')).join('')}</tr>
     </table>
+    <table class="bol-tab bol-sep"><tr><th style="width:17%">OPs produtos</th><td style="height:7mm"><b>${esc((n.opsProdutos || []).join(' / '))}</b></td></tr></table>
     ${n.obs ? `<table class="bol-tab bol-sep"><tr><th style="width:17%">Observações</th><td>${esc(n.obs)}</td></tr></table>` : ''}
   </div>`;
 }

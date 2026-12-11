@@ -26,7 +26,7 @@ em português. Visão geral e passo a passo de instalação: `LEIA-ME.md`.
 
 ## Versão (cache do navegador)
 - **Um número só** para tudo: `VERSAO` em `comum/casca.js` = o `?v=` de **todos** os `import`, `<script>` e `<link>`
-  (hoje 2.1.20). Ao mudar qualquer .js/.css, suba a versão em todos de uma vez
+  (hoje 2.1.21). Ao mudar qualquer .js/.css, suba a versão em todos de uma vez
   (`sed -i -E "s/\?v=[0-9]+\.[0-9]+\.[0-9]+/?v=X.Y.Z/g"` nos .js/.html), para o navegador não misturar arquivos novos com
   antigos do cache (e `casca.js`/`banco.js` não virarem duas cópias, o que quebra o acesso carregado).
 
@@ -152,6 +152,7 @@ fundo branco, bordas pretas finas, cabeçalhos cinza.
   (`BOL_LIGAS` em `ficha_corrida.js`: 1 Fe Si … 12 Tungstênio, 13 Fe Mn B/C). "-" quando não usadas.
   O Fe Mn B/C **não** vai na área da sucata (na planilha só ficava lá por falta de espaço).
 - Rastreio = FS, sempre com o prefixo "FS-". Ordem Produção = OPs.
+- Embaixo da composição, linha "OPs produtos" (`corrida.opsProdutos`, "3603 / 3544"; pedido do usuário, 2026-12-11), antes das Observações.
 - Não mudar a ordem nem o layout sem pedido.
 
 ### Amostras do dia (`calculo_liga/amostras_dia/`, `etiquetas_amostras.js`)
