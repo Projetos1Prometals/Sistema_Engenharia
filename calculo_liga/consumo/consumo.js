@@ -5,9 +5,9 @@
 //  Mesmas colunas da planilha de controle.
 //  Conta só o que entra no forno: retorno = Solicitado (a recarga não entra).
 // =====================================================================
-import { esc, fmtKg, fmtData, icone, aviso, filtroDaTela } from '../../comum/casca.js?v=2.1.23';
-import { mesmaLiga, numeroCorrida, corridaPrevista } from '../calculo.js?v=2.1.23';
-import { S, C, optLigas, url, iniciarTela, aoMudarDados, ligaDe } from '../base_liga.js?v=2.1.23';
+import { esc, fmtKg, fmtData, icone, aviso, filtroDaTela } from '../../comum/casca.js?v=2.1.25';
+import { mesmaLiga, numeroCorrida, corridaPrevista } from '../calculo.js?v=2.1.25';
+import { S, C, optLigas, url, iniciarTela, aoMudarDados, ligaDe } from '../base_liga.js?v=2.1.25';
 
 const anoAtual = String(new Date().getFullYear());
 const f = filtroDaTela('consumo', { por: 'mes', ano: anoAtual, liga: '', planilha: true });
@@ -29,11 +29,16 @@ function periodo(d, por) {
 }
 
 // ---------- consumo de uma corrida (só o que entra no forno) ----------
+// Sucata manual da ficha (corrida.manuais com tipo 'sucata'): soma como mais uma sucata, numa coluna própria
+const SUC_MANUAL = { id: '~sucata-manual', nome: 'Sucata manual', tipo: 'sucata', mp: '' };
 function consumoDe(c) {
   const kg = {};
   let retorno = 0, manual = 0;
   for (const r of c.retornos || []) retorno += +r.kg || 0;
-  for (const m of c.manuais || []) manual += +m.kg || 0;
+  for (const m of c.manuais || []) {
+    if (m.tipo !== 'sucata') manual += +m.kg || 0;
+    else if (+m.kg) kg[SUC_MANUAL.id] = (kg[SUC_MANUAL.id] || 0) + +m.kg;
+  }
   for (const [id, v] of Object.entries(c.materiais || {})) if (+v) kg[id] = (kg[id] || 0) + +v;
   return { kg, retorno, manual };
 }
@@ -115,8 +120,8 @@ function desenhar() {
 
     // colunas: só os materiais usados no que está na tela (sucatas, depois ferroligas, na ordem do cadastro)
     const usados = new Set(Object.keys(total.kg));
-    const cad = S.materiais.filter(m => usados.has(m.id));
-    const semCad = [...usados].filter(id => !S.materiais.some(m => m.id === id)).map(id => ({ id, nome: id, tipo: 'liga', mp: '' }));
+    const cad = [...S.materiais, SUC_MANUAL].filter(m => usados.has(m.id));
+    const semCad = [...usados].filter(id => id !== SUC_MANUAL.id && !S.materiais.some(m => m.id === id)).map(id => ({ id, nome: id, tipo: 'liga', mp: '' }));
     const suc = cad.filter(m => m.tipo === 'sucata');
     const lig = [...cad.filter(m => m.tipo !== 'sucata'), ...semCad];
     const temManual = total.manual > 0;

@@ -3,14 +3,14 @@
 //  (equivalente à aba PREENCHIMENTO + boletim + laboratório)
 //  ?id=<id da corrida>; sem id = nova corrida.
 // =====================================================================
-import * as banco from '../../comum/banco.js?v=2.1.23';
-import { definirTrilha, aviso, janela, esc, num, fmt, fmtKg, hoje, icone, podeEditar, endereco, parametro, ir } from '../../comum/casca.js?v=2.1.23';
+import * as banco from '../../comum/banco.js?v=2.1.25';
+import { definirTrilha, aviso, janela, esc, num, fmt, fmtKg, hoje, icone, podeEditar, endereco, parametro, ir } from '../../comum/casca.js?v=2.1.25';
 import {
   ELEMENTOS, ELEMENTOS_LAB_EXTRA, COL, mesmaLiga, calcular, situacaoElemento, numeroCorrida, codigoRetornoDaCorrida, idCorrida,
   lerOps, temAnalise, normLiga, baixaDoRetorno, anoCorrida, corridaPrevista,
-} from '../calculo.js?v=2.1.23';
-import { S, C, ED, cfg, proximosNumeros, avancarContadores, ligaDe, sucatas, ferroligas, semMeta, ent, entNum, optLigas, fmtComp, url, iniciarTela, aoMudarDados, usoNoSaldo, usoNoSaldoDoRetorno } from '../base_liga.js?v=2.1.23';
-import { sucataNoPatio } from '../patio.js?v=2.1.23';
+} from '../calculo.js?v=2.1.25';
+import { S, C, ED, cfg, proximosNumeros, avancarContadores, ligaDe, sucatas, ferroligas, semMeta, ent, entNum, optLigas, fmtComp, url, iniciarTela, aoMudarDados, usoNoSaldo, usoNoSaldoDoRetorno } from '../base_liga.js?v=2.1.25';
+import { sucataNoPatio } from '../patio.js?v=2.1.25';
 
 let editor = null;     // corrida aberta: { id, d (rascunho), sujo }
 iniciarTela({
@@ -56,7 +56,7 @@ function normalizar(d) {
     ops: lerOps(d.opsTexto), opsProdutos: lerOps(d.opsProdutosTexto),
     retornos: (d.retornos || []).filter(r => r.codigo || num(r.kg) || num(r.recarga))
       .map(r => ({ codigo: r.codigo, kg: num(r.kg) || 0, recarga: num(r.recarga) || 0 })),
-    manuais: (d.manuais || []).filter(m => m.desc || num(m.kg)).map(m => ({ desc: m.desc || '', kg: num(m.kg) || 0, analise: analise(m.analise) })),
+    manuais: (d.manuais || []).filter(m => m.desc || num(m.kg)).map(m => ({ ...(m.tipo === 'sucata' ? { tipo: 'sucata', mp: String(m.mp || '').trim().toUpperCase() } : {}), desc: m.desc || '', kg: num(m.kg) || 0, analise: analise(m.analise) })),   // tipo 'sucata' = Sucata manual; sem tipo = Retorno manual
     materiais: mats,
     real: analise(d.real, [...ELEMENTOS, ...ELEMENTOS_LAB_EXTRA]),   // resultado do laboratório: os 20 elementos do certificado
   };
@@ -113,6 +113,7 @@ function paginaCorrida(id) {
         <div class="cartao"><h2>Sucatas (kg)</h2><div class="corpo"><div class="grade-kg" id="boxSucatas"></div></div></div>
       </div>
       <div class="cartao"><h2>Correção — elementos de liga (kg)</h2><div class="corpo"><div class="grade-kg" id="boxLigas"></div></div></div>
+      <div class="cartao"><h2>Sucata manual<span class="cresce"></span><span class="mut" style="text-transform:none;letter-spacing:0;font-weight:400">sucata só desta corrida, com a composição dela (ex.: 310 em chapa)</span><button class="btn peq so-ed" id="btAddSucMan">${icone('mais')} Sucata manual</button></h2><div class="corpo" id="boxSucManuais"></div></div>
       <div class="cartao"><h2>Retorno manual<span class="cresce"></span><span class="mut" style="text-transform:none;letter-spacing:0;font-weight:400">material fora do cadastro (forma perdida, retorno sem análise…)</span><button class="btn peq so-ed" id="btAddMan">${icone('mais')} Retorno manual</button></h2><div class="corpo" id="boxManuais"></div></div>
       <div class="cartao"><h2>Retorno e certificado<span class="cresce"></span><span id="retGeradoInfo"></span></h2><div class="corpo" id="boxLab"></div></div>
       <div class="cartao"><h2>Observações</h2><div class="corpo"><textarea class="ent" data-f="obs" placeholder="Anotações da corrida">${esc(d.obs || '')}</textarea></div></div>
@@ -170,7 +171,7 @@ function paginaCorrida(id) {
       d.materiais[t.dataset.mat] = t.value;
     } else if (t.dataset.man != null) {
       const m = d.manuais[+t.dataset.man];
-      if (t.dataset.k === 'desc' || t.dataset.k === 'kg') m[t.dataset.k] = t.value;
+      if (['desc', 'kg', 'mp'].includes(t.dataset.k)) m[t.dataset.k] = t.value;
       else { m.analise = m.analise || {}; m.analise[t.dataset.k] = t.value; }
     } else mexeu = false;
     if (mexeu) { marcarSujo(); atualizarContas(); }
@@ -184,6 +185,7 @@ function paginaCorrida(id) {
   });
   C.querySelector('#btAddRet').onclick = () => { d.retornos.push(linhaRetVazia()); montarRetornos(); };
   C.querySelector('#btAddMan').onclick = () => { d.manuais.push({ desc: '', kg: '', analise: {} }); montarManuais(); };
+  C.querySelector('#btAddSucMan').onclick = () => { d.manuais.push({ tipo: 'sucata', desc: '', mp: '', kg: '', analise: {} }); montarManuais(); };
   C.querySelector('#btSalvar').onclick = salvarCorrida;
   C.querySelector('#btBoletim').onclick = () => { atualizarContas(); window.print(); };
   const btEx = C.querySelector('#btExcluir');
@@ -260,12 +262,16 @@ function paginaCorrida(id) {
     C.querySelector('#boxLigas').innerHTML = ativos(ferroligas()).map(campo).join('') || '<span class="mut">Nenhum elemento cadastrado.</span>';
   }
 
-  function montarManuais() {
-    const box = C.querySelector('#boxManuais');
-    if (!d.manuais.length) { box.innerHTML = '<div class="mut">Nenhum retorno manual. Use para um material que não está no cadastro, informando o kg e a composição (%).</div>'; return; }
-    box.innerHTML = `<div class="tab-wrap"><table class="tab tab-comp"><thead><tr><th>Descrição</th><th class="dir">kg</th>${ELEMENTOS.map(e => `<th class="cen">${e}</th>`).join('')}<th></th></tr></thead><tbody>
-      ${d.manuais.map((m, i) => `<tr>
-        <td style="min-width:180px">${ent(`data-man="${i}" data-k="desc" placeholder="ex.: Forma perdida"`, m.desc)}</td>
+  // Sucata manual e Retorno manual ficam na mesma lista (d.manuais; a sucata com tipo: 'sucata'), cada um no seu quadro
+  function montarManuais() { montarQuadroManual(true); montarQuadroManual(false); }
+  function montarQuadroManual(suc) {
+    const box = C.querySelector(suc ? '#boxSucManuais' : '#boxManuais');
+    const linhas = d.manuais.map((m, i) => ({ m, i })).filter(x => (x.m.tipo === 'sucata') === suc);
+    if (!linhas.length) { box.innerHTML = `<div class="mut">${suc ? 'Nenhuma sucata manual. Use para uma sucata com composição diferente da cadastrada' : 'Nenhum retorno manual. Use para um material que não está no cadastro'}, informando o kg e a composição (%).</div>`; return; }
+    box.innerHTML = `<div class="tab-wrap"><table class="tab tab-comp"><thead><tr><th>Descrição</th>${suc ? '<th>Cód. MP</th>' : ''}<th class="dir">kg</th>${ELEMENTOS.map(e => `<th class="cen">${e}</th>`).join('')}<th></th></tr></thead><tbody>
+      ${linhas.map(({ m, i }) => `<tr>
+        <td style="min-width:180px">${ent(`data-man="${i}" data-k="desc" placeholder="${suc ? 'ex.: SAE 310 chapa' : 'ex.: Forma perdida'}"`, m.desc)}</td>
+        ${suc ? `<td style="min-width:110px">${ent(`data-man="${i}" data-k="mp" placeholder="MP00413"`, m.mp)}</td>` : ''}
         <td style="min-width:80px">${entNum(`data-man="${i}" data-k="kg"`, m.kg)}</td>
         ${ELEMENTOS.map(e => `<td>${entNum(`data-man="${i}" data-k="${e}"`, (m.analise || {})[e])}</td>`).join('')}
         <td><button class="botao-ic so-ed" data-del-man="${i}" title="Tirar">${icone('lixo')}</button></td></tr>`).join('')}
@@ -486,14 +492,14 @@ function htmlBoletim(n, calc, liga, est, carga) {
   // --- Retorno <liga>: retornos (Solicitado + Recarga) e entradas manuais; não têm código NW ---
   const ret = completar([
     ...n.retornos.map(r => ({ elem: esc(r.codigo), sol: fmtQtd(r.kg), rec: fmtQtd(r.recarga) })),
-    ...n.manuais.map(m => ({ elem: esc(m.desc), sol: fmtQtd(m.kg), rec: '' })),
+    ...n.manuais.filter(m => m.tipo !== 'sucata').map(m => ({ elem: esc(m.desc), sol: fmtQtd(m.kg), rec: '' })),
   ], 3);
 
-  // --- Sucata: uma linha fixa para cada sucata do cadastro, com o código NW na frente ---
-  const suc = completar(sucatas().filter(m => m.ativo !== false || n.materiais[m.id]).map(m => {
+  // --- Sucata: uma linha fixa para cada sucata do cadastro, com o código NW na frente; as manuais da corrida vêm depois ---
+  const suc = completar([...sucatas().filter(m => m.ativo !== false || n.materiais[m.id]).map(m => {
     const kg = n.materiais[m.id];
     return { elem: kg ? esc(m.nome) : '-', sol: fmtQtd(kg), rec: '', a: esc(m.nome.replace(/^SAE\s*/i, '')), b: esc(m.mp || '') };
-  }), 3);
+  }), ...n.manuais.filter(m => m.tipo === 'sucata').map(m => ({ elem: esc(m.desc || 'Sucata manual'), sol: fmtQtd(m.kg), rec: '', a: 'Manual', b: esc(m.mp || '') }))], 3);
 
   // --- Ligas: linhas fixas na ordem da planilha (+ alguma ferroliga nova do cadastro, se usada) ---
   const fixas = new Set(BOL_LIGAS.map(x => x.id));

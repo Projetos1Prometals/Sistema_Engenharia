@@ -26,7 +26,7 @@ em português. Visão geral e passo a passo de instalação: `LEIA-ME.md`.
 
 ## Versão (cache do navegador)
 - **Um número só** para tudo: `VERSAO` em `comum/casca.js` = o `?v=` de **todos** os `import`, `<script>` e `<link>`
-  (hoje 2.1.23). Ao mudar qualquer .js/.css, suba a versão em todos de uma vez
+  (hoje 2.1.25). Ao mudar qualquer .js/.css, suba a versão em todos de uma vez
   (`sed -i -E "s/\?v=[0-9]+\.[0-9]+\.[0-9]+/?v=X.Y.Z/g"` nos .js/.html), para o navegador não misturar arquivos novos com
   antigos do cache (e `casca.js`/`banco.js` não virarem duas cópias, o que quebra o acesso carregado).
 
@@ -48,6 +48,9 @@ em português. Visão geral e passo a passo de instalação: `LEIA-ME.md`.
   Até 2026 a sucata 310 ia somada no "Retorno kg" da Controle (fórmula `=272,6+350`, sem ordem): **não** é separada na importação
   (decisão do usuário); de 2027 em diante lança-se a SAE 310 na ficha.
 - "Entrada manual" (`corrida.manuais`) aparece na tela como **"Retorno manual"** (pedido do usuário, 2026-12-09; só o nome).
+- **Sucata manual** (pedido do usuário, 2026-12-14): sucata só daquela corrida, com composição própria (ex.: SAE 310 chapa), sem criar
+  material no cadastro. Fica na mesma lista `corrida.manuais`, com `tipo: 'sucata'` e `mp` (sem `tipo` = Retorno manual); quadro próprio na
+  ficha, no boletim sai na Sucata depois das linhas fixas e no Consumo é a coluna de sucata "Sucata manual". Não desconta do "pátio X kg".
 - Tela Retornos mostra sempre **todos** (os chips Com saldo, Sem peso, Sem análise e Zerados saíram a pedido do usuário, 2026-12-10;
   os KPIs ficaram só como contagem, sem clique); filtros: liga e busca.
 - **Pátio de sucata e retorno** (o outro sistema, pedido do usuário, 2026-12-10; `calculo_liga/patio.js`, sem API ainda → `lerDaApi()`):
@@ -67,8 +70,8 @@ em português. Visão geral e passo a passo de instalação: `LEIA-ME.md`.
   **Romaneio** (pedido do usuário, 2026-12-11): o romaneio tira o retorno do pátio antes de a corrida ser lançada → com o pátio colado ele fica
   com saldo 0. A ficha mostra os retornos da mesma liga sem saldo no grupo "Já retirados do pátio (romaneio)" (escolhe e digita o peso do
   romaneio no Solicitado; aviso amarelo, não vermelho). O saldo com pátio nunca fica negativo (`Math.max(0, …)` em `aplicarPatio()`).
-  **Peso no pátio à mão** (pedido do usuário, 2026-12-11): na janela do retorno, campo "No pátio (kg)" fechado (vem da lista); "Mudar" abre para
-  digitar → `retorno.patioManual = { kg, em }`, que vale enquanto for mais novo que a lista colada (`manualValendo()`, `refDoRetorno()` em
+  **Peso no pátio à mão** (pedido do usuário, 2026-12-11): na janela do retorno, campo "No pátio (kg)" já aberto para digitar
+  (vem da lista; sem botão "Mudar", pedido do usuário, 2026-12-14) → `retorno.patioManual = { kg, em }`, que vale enquanto for mais novo que a lista colada (`manualValendo()`, `refDoRetorno()` em
   `patio.js`; saldo = esse kg − uso das corridas fundidas depois dele; `usoNoSaldoDoRetorno()` na ficha). Colar a lista de novo ou
   "Voltar à lista do pátio" volta a valer a lista. Coluna "No pátio" mostra "à mão".
 - **Um retorno por corrida** (2026-12-10): código só `ref-anual` (`codigoRetornoDaCorrida()`, `codigoBase()`). `unificarRetornos()`
