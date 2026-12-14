@@ -26,7 +26,7 @@ em português. Visão geral e passo a passo de instalação: `LEIA-ME.md`.
 
 ## Versão (cache do navegador)
 - **Um número só** para tudo: `VERSAO` em `comum/casca.js` = o `?v=` de **todos** os `import`, `<script>` e `<link>`
-  (hoje 2.1.25). Ao mudar qualquer .js/.css, suba a versão em todos de uma vez
+  (hoje 2.1.26). Ao mudar qualquer .js/.css, suba a versão em todos de uma vez
   (`sed -i -E "s/\?v=[0-9]+\.[0-9]+\.[0-9]+/?v=X.Y.Z/g"` nos .js/.html), para o navegador não misturar arquivos novos com
   antigos do cache (e `casca.js`/`banco.js` não virarem duas cópias, o que quebra o acesso carregado).
 
@@ -123,6 +123,9 @@ Cada item de `corrida.retornos` é `{ codigo, kg, recarga }`:
   `avancarContadores(ano, anual, ref, {fundindo})` (ficha e reserva) só avança: ano mais novo, ou mesmo ano com anual ≥
   (o refratário vai junto); `fundindo` (corrida nova ou prevista recebendo a carga) avança o refratário mesmo com anual
   menor (reservada fundida depois de corridas de nº maior).
+- **O id é o do nº com que a corrida nasceu** e não muda se o nº for trocado na ficha (2026-12-14: a 22/285 virou 23/286 e não dava
+  para criar outra 285). "Já existe a corrida anual N" olha o **nº atual** (`corridaComNumero()`; ignora as da planilha) e o id da nova
+  sai de `idLivre()` (`2026-285` ou, se ocupado, `2026-285-2`). Nunca usar `idCorrida()` para saber se um nº existe.
 - Ficha de corrida nova: trocar a data para outro ano troca o nº anual sugerido (se não foi mudado à mão).
 
 ### Retorno automático (`retornoAutomatico()` em `ficha_corrida/ficha_corrida.js`)

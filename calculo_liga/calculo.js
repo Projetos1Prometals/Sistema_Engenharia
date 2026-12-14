@@ -210,6 +210,17 @@ export function idCorrida(c) {
   const ano = anoCorrida(c) || String(new Date().getFullYear());
   return `${ano}-${String(c.anual).padStart(3, '0')}`;
 }
+// O id é o do nº com que a corrida nasceu; se o nº for trocado depois, o id fica. Por isso "já existe?" olha o nº
+// atual (ano + nº anual), não o id; as importadas da planilha não contam (o nº anual delas é deduzido).
+export const corridaComNumero = (corridas, ano, anual, menosId) =>
+  corridas.find(c => c.id !== menosId && c.origem !== 'planilha' && anoCorrida(c) === String(ano) && +c.anual === +anual) || null;
+// Id para uma corrida nova: "2026-285" ou, se esse id ficou com uma corrida que trocou de nº, "2026-285-2"…
+export function idLivre(c, corridas) {
+  const base = idCorrida(c), tem = id => corridas.some(x => x.id === id);
+  let id = base;
+  for (let k = 2; tem(id); k++) id = `${base}-${k}`;
+  return id;
+}
 
 // Situação da corrida para a lista
 export function statusCorrida(c, liga, retornoGerado) {

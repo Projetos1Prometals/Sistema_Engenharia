@@ -3,14 +3,14 @@
 //  (equivalente à aba PREENCHIMENTO + boletim + laboratório)
 //  ?id=<id da corrida>; sem id = nova corrida.
 // =====================================================================
-import * as banco from '../../comum/banco.js?v=2.1.25';
-import { definirTrilha, aviso, janela, esc, num, fmt, fmtKg, hoje, icone, podeEditar, endereco, parametro, ir } from '../../comum/casca.js?v=2.1.25';
+import * as banco from '../../comum/banco.js?v=2.1.26';
+import { definirTrilha, aviso, janela, esc, num, fmt, fmtKg, hoje, icone, podeEditar, endereco, parametro, ir } from '../../comum/casca.js?v=2.1.26';
 import {
-  ELEMENTOS, ELEMENTOS_LAB_EXTRA, COL, mesmaLiga, calcular, situacaoElemento, numeroCorrida, codigoRetornoDaCorrida, idCorrida,
+  ELEMENTOS, ELEMENTOS_LAB_EXTRA, COL, mesmaLiga, calcular, situacaoElemento, numeroCorrida, codigoRetornoDaCorrida, idLivre, corridaComNumero,
   lerOps, temAnalise, normLiga, baixaDoRetorno, anoCorrida, corridaPrevista,
-} from '../calculo.js?v=2.1.25';
-import { S, C, ED, cfg, proximosNumeros, avancarContadores, ligaDe, sucatas, ferroligas, semMeta, ent, entNum, optLigas, fmtComp, url, iniciarTela, aoMudarDados, usoNoSaldo, usoNoSaldoDoRetorno } from '../base_liga.js?v=2.1.25';
-import { sucataNoPatio } from '../patio.js?v=2.1.25';
+} from '../calculo.js?v=2.1.26';
+import { S, C, ED, cfg, proximosNumeros, avancarContadores, ligaDe, sucatas, ferroligas, semMeta, ent, entNum, optLigas, fmtComp, url, iniciarTela, aoMudarDados, usoNoSaldo, usoNoSaldoDoRetorno } from '../base_liga.js?v=2.1.26';
+import { sucataNoPatio } from '../patio.js?v=2.1.26';
 
 let editor = null;     // corrida aberta: { id, d (rascunho), sujo }
 iniciarTela({
@@ -374,8 +374,10 @@ function paginaCorrida(id) {
       const campo = C.querySelector('[data-f="refratario"]'); if (campo) campo.value = d.refratario;
     }
     const ano = n.data ? +n.data.slice(0, 4) : (+anoCorrida(orig) || new Date().getFullYear());
-    const novoId = ed.id || idCorrida({ ...n, ano });
-    if (!ed.id && S.corridas.some(c => c.id === novoId)) return aviso(`Já existe a corrida anual ${n.anual} em ${ano}. Confira o número.`, 'erro');
+    const novoId = ed.id || idLivre({ ...n, ano }, S.corridas);
+    const salva = S.corridas.find(c => c.id === ed.id);   // como está no banco agora (o nº só é conferido quando muda)
+    const mudouNumero = !salva || +salva.anual !== +n.anual || +anoCorrida(salva) !== ano;
+    if (mudouNumero && !ed.importada && corridaComNumero(S.corridas, ano, n.anual, ed.id)) return aviso(`Já existe a corrida anual ${n.anual} em ${ano}. Confira o número.`, 'erro');
     const liga = ligaDe(n.liga);
     const dados = {
       origem: ed.importada ? 'planilha' : 'sistema',

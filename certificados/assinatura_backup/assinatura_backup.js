@@ -3,11 +3,11 @@
 //  Imagem da assinatura dos certificados, importação do backup do app antigo
 //  e cópia de segurança.
 // =====================================================================
-import * as banco from '../../comum/banco.js?v=2.1.25';
-import { aviso, janela, icone, baixarArquivo, endereco } from '../../comum/casca.js?v=2.1.25';
-import { COL as COL_LIGA } from '../../calculo_liga/calculo.js?v=2.1.25';
-import { clone, dateKey, upgradeCert } from '../folha_certificado.js?v=2.1.25';
-import { S, C, ED, COL, CFG_ID, assinatura, url, iniciarTela, aoMudarDados, uid, salvarPendente } from '../base_certificados.js?v=2.1.25';
+import * as banco from '../../comum/banco.js?v=2.1.26';
+import { aviso, janela, icone, baixarArquivo, endereco } from '../../comum/casca.js?v=2.1.26';
+import { COL as COL_LIGA } from '../../calculo_liga/calculo.js?v=2.1.26';
+import { clone, dateKey, upgradeCert } from '../folha_certificado.js?v=2.1.26';
+import { S, C, ED, COL, CFG_ID, assinatura, url, iniciarTela, aoMudarDados, uid, salvarPendente } from '../base_certificados.js?v=2.1.26';
 
 iniciarTela({ trilha: ['Qualidade', 'Certificados', 'Assinatura e backup'], desenhar });
 

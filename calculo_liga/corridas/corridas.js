@@ -1,11 +1,11 @@
 // =====================================================================
 //  calculo_liga/corridas/corridas.js — tela Corridas (lista)
 // =====================================================================
-import * as banco from '../../comum/banco.js?v=2.1.25';
-import { esc, fmtKg, fmtData, icone, podeVer, filtroDaTela, janela, aviso } from '../../comum/casca.js?v=2.1.25';
-import { COL, mesmaLiga, conferir, numeroCorrida, statusCorrida, temAnalise, corridaPrevista, idCorrida, lerOps, anoCorrida } from '../calculo.js?v=2.1.25';
-import { S, C, cfg, ligaDe, optLigas, url, iniciarTela, aoMudarDados, proximosNumeros, avancarContadores, semMeta } from '../base_liga.js?v=2.1.25';
-import { lerHistoricoFs, juntarComCorridas } from '../historico_fs.js?v=2.1.25';
+import * as banco from '../../comum/banco.js?v=2.1.26';
+import { esc, fmtKg, fmtData, icone, podeVer, filtroDaTela, janela, aviso } from '../../comum/casca.js?v=2.1.26';
+import { COL, mesmaLiga, conferir, numeroCorrida, statusCorrida, temAnalise, corridaPrevista, idLivre, corridaComNumero, lerOps, anoCorrida } from '../calculo.js?v=2.1.26';
+import { S, C, cfg, ligaDe, optLigas, url, iniciarTela, aoMudarDados, proximosNumeros, avancarContadores, semMeta } from '../base_liga.js?v=2.1.26';
+import { lerHistoricoFs, juntarComCorridas } from '../historico_fs.js?v=2.1.26';
 
 const f = filtroDaTela('corridas', { liga: '', q: '' });   // mostra sempre todas (os chips Aguardando, Fora da norma, Previstas e Histórico saíram a pedido do usuário, 2026-12-10)
 iniciarTela({ tela: 'corridas', trilha: ['Cálculo de Liga', 'Corridas'], desenhar });
@@ -179,8 +179,8 @@ function reservarCorridas() {
     if (an < 1 || (!futuro && rf < 1)) { aviso('Informe o 1º nº anual e o 1º nº refratário.', 'erro'); return false; }
     const linhas = [...el.querySelectorAll('[data-op]')].map((i, k) => ({ anual: an + k, refratario: futuro ? '' : rf + k, opsTexto: i.value.trim() }));
     const nome = l => (l.refratario ? l.refratario + ' / ' : '') + l.anual;
-    const novas = linhas.map(l => ({ id: idCorrida({ anual: l.anual, data, ano: anoC }), l }));
-    const repetida = novas.find(x => S.corridas.some(c => c.id === x.id));
+    const novas = linhas.map(l => ({ id: idLivre({ anual: l.anual, data, ano: anoC }, S.corridas), l }));
+    const repetida = novas.find(x => corridaComNumero(S.corridas, anoC, x.l.anual));
     if (repetida) { aviso(`Já existe a corrida anual ${repetida.l.anual} em ${anoC}. Confira o 1º nº anual.`, 'erro'); return false; }
     const ult = linhas[linhas.length - 1];
     const semOp = linhas.filter(l => !lerOps(l.opsTexto).length).length;
