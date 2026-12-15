@@ -76,7 +76,7 @@ A chave da API fica guardada no Supabase, nunca no site nem no GitHub. É feito 
 
 1. https://supabase.com/dashboard → abra o projeto → **Edge Functions → Secrets** → crie dois segredos:
    `PROMETALS_API_URL` (o endereço que termina em `/exec`) e `PROMETALS_CHAVE` (a chave `pm_eng_…`).
-2. **Edge Functions → Deploy a new function → Via Editor** → nome **`api-prometals`** (exatamente assim) → apague o exemplo → cole o conteúdo de
+2. **Edge Functions → Deploy a new function → Via Editor** → nome **`super-handler`** (exatamente assim; é o que o sistema chama) → apague o exemplo → cole o conteúdo de
    `supabase/functions/api-prometals/index.ts` → **Deploy**.
 3. Nos detalhes da função, **desligue "Verify JWT"** e salve (a própria função confere o login do sistema).
 4. No sistema, clique em **Demandas → Atualizar do PCP**: a lista deve aparecer sozinha.

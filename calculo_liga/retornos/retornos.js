@@ -2,14 +2,14 @@
 //  calculo_liga/retornos/retornos.js — tela Retornos
 //  Análise do laboratório (PDF) e saldo de cada retorno.
 // =====================================================================
-import * as banco from '../../comum/banco.js?v=2.1.27';
-import { aviso, janela, esc, num, fmtKg, fmtData, icone, podeEditar, endereco, filtroDaTela } from '../../comum/casca.js?v=2.1.27';
-import { ELEMENTOS, ELEMENTOS_LAB_EXTRA, COL, mesmaLiga, codigoRetornoDaCorrida, temAnalise, anoCorrida } from '../calculo.js?v=2.1.27';
-import { lerLaudoOuAvisar } from '../laudo.js?v=2.1.27';
-import { criarCertificadosAuto, codigoRetornoDoCert, COL_CERTS } from '../../certificados/auto.js?v=2.1.27';
-import { S, C, ED, ligaDe, semMeta, ent, entNum, optLigas, fmtComp, url, iniciarTela, aoMudarDados } from '../base_liga.js?v=2.1.27';
-import { htmlLeitura, ligarLeitura } from '../../comum/api_prometals.js?v=2.1.27';
-import { lerPatio, lerDaApi, juntarComRetornos, manualValendo } from '../patio.js?v=2.1.27';
+import * as banco from '../../comum/banco.js?v=2.1.28';
+import { aviso, janela, esc, num, fmtKg, fmtData, icone, podeEditar, endereco, filtroDaTela } from '../../comum/casca.js?v=2.1.28';
+import { ELEMENTOS, ELEMENTOS_LAB_EXTRA, COL, mesmaLiga, codigoRetornoDaCorrida, temAnalise, anoCorrida } from '../calculo.js?v=2.1.28';
+import { lerLaudoOuAvisar } from '../laudo.js?v=2.1.28';
+import { criarCertificadosAuto, codigoRetornoDoCert, COL_CERTS } from '../../certificados/auto.js?v=2.1.28';
+import { S, C, ED, ligaDe, semMeta, ent, entNum, optLigas, fmtComp, url, iniciarTela, aoMudarDados } from '../base_liga.js?v=2.1.28';
+import { htmlLeitura, ligarLeitura } from '../../comum/api_prometals.js?v=2.1.28';
+import { lerPatio, lerDaApi, juntarComRetornos, manualValendo } from '../patio.js?v=2.1.28';
 
 const f = filtroDaTela('retornos', { liga: '', q: '' });   // mostra sempre todos (os chips Com saldo, Sem peso, Sem análise e Zerados saíram a pedido do usuário, 2026-12-10)
 // Pátio de sucata e retorno (o outro sistema): S.patio = última lista lida (eng_config/patio; patio.js), lida em base_liga.js.

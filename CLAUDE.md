@@ -26,7 +26,7 @@ em português. Visão geral e passo a passo de instalação: `LEIA-ME.md`.
 
 ## Versão (cache do navegador)
 - **Um número só** para tudo: `VERSAO` em `comum/casca.js` = o `?v=` de **todos** os `import`, `<script>` e `<link>`
-  (hoje 2.1.27). Ao mudar qualquer .js/.css, suba a versão em todos de uma vez
+  (hoje 2.1.28). Ao mudar qualquer .js/.css, suba a versão em todos de uma vez
   (`sed -i -E "s/\?v=[0-9]+\.[0-9]+\.[0-9]+/?v=X.Y.Z/g"` nos .js/.html), para o navegador não misturar arquivos novos com
   antigos do cache (e `casca.js`/`banco.js` não virarem duas cópias, o que quebra o acesso carregado).
 
@@ -34,7 +34,7 @@ em português. Visão geral e passo a passo de instalação: `LEIA-ME.md`.
 - O outro sistema (Google Apps Script) liberou uma API **só de leitura**: `engPcp`, `engCorridas`, `engSucata` (POST text/plain
   `{acao, dados:{chave,…}}`; HTTP sempre 200, conferir `ok`; máx. 60 chamadas/min). **A chave e o endereço da API nunca vão no código
   nem no navegador** (repositório público): ficam nos segredos `PROMETALS_CHAVE` e `PROMETALS_API_URL` da ponte no Supabase (projeto da Instrução),
-  `supabase/functions/api-prometals/index.ts`, publicada com "Verify JWT" desligado. A ponte confere o login do Firebase lendo
+  `supabase/functions/api-prometals/index.ts`, publicada lá com o nome **`super-handler`** (`PONTE` em `api_prometals.js`) e "Verify JWT" desligado. A ponte confere o login do Firebase lendo
   `eng_acessos/<e-mail>` com o token da pessoa (qualquer cadastrado lê as três rotas; não confere por tela). Mudou o arquivo → publicar de novo no Supabase.
 - `comum/api_prometals.js`: `lerApi(acao, dados)` e a janela comum (`htmlLeitura()` / `ligarLeitura()`): lê ao abrir, mostra a prévia e só grava em
   "Trazer para o sistema"; a colagem ficou recolhida, de reserva (abre sozinha se a leitura falhar). Cada `lerDaApi()` devolve o mesmo
