@@ -106,6 +106,11 @@ export async function entrar(email, senha) {
 export async function sair() {
   if (estado && estado.modo === 'firebase') await estado.authM.signOut(estado.auth);
 }
+// Comprovante do login atual (Firebase), para a ponte da API Prometals conferir quem pede. '' no modo local.
+export async function tokenLogin() {
+  await iniciar();
+  return estado.modo === 'firebase' && estado.auth.currentUser ? estado.auth.currentUser.getIdToken() : '';
+}
 export async function redefinirSenha(email) {
   await iniciar();
   if (estado.modo !== 'firebase') return;

@@ -1,15 +1,15 @@
 // =====================================================================
 //  calculo_liga/patio.js — pátio de sucata e retorno (o outro sistema), sem tela
-//  Por enquanto por colagem: na tela do pátio (modo lista), Ctrl+A, Ctrl+C e
-//  "Colar do pátio" na tela Retornos. Quando houver API, ela entra em lerDaApi()
-//  devolvendo o mesmo que lerPatio().
+//  Lido pela API ("Atualizar do pátio" na tela Retornos; lerDaApi(), rota engSucata) ou, de
+//  reserva, por colagem: na tela do pátio (modo lista), Ctrl+A, Ctrl+C e colar (lerPatio()).
 //  Lista copiada (uma linha por recipiente; a célula "Liga · lote" com vários lotes
 //  quebra a linha):
 //    BER-001  R1-A1  Berço Retorno  CF8M · 49-242 (295,4)
 //    CF8M · 45-238 (235,6)  Prometals  51,0  531,0
 //  O lote "49-242" é a corrida (refratário-anual) do retorno "49-242-CF8M".
 // =====================================================================
-import { mesmaLiga } from './calculo.js?v=2.1.26';
+import { mesmaLiga } from './calculo.js?v=2.1.27';
+import { lerApi } from '../comum/api_prometals.js?v=2.1.27';
 
 const REC = /^\s*([A-Z]{2,5}-\d{1,5})\b/i;                                  // BER-001, TAM-005, BAG-017
 const ENDER = /^R\d+-[A-Z]\d+$/i;                                           // R1-A7
@@ -82,8 +82,8 @@ export function juntarComRetornos(itens, retornos, ligas) {
 // ---------------------------------------------------------------------
 export const depoisDoPatio = (c, patio) => !!(patio && c && c.fundidaEm && c.fundidaEm > patio.em);
 
-// Peso no pátio digitado à mão no retorno (pedido do usuário, 2026-12-11: o romaneio mexeu e a lista ainda não foi colada de novo):
-// retorno.patioManual = { kg, em }. Vale enquanto for mais novo que a lista colada; colar a lista de novo volta a valer a lista.
+// Peso no pátio digitado à mão no retorno (pedido do usuário, 2026-12-11: o romaneio mexeu e a lista ainda não foi lida de novo):
+// retorno.patioManual = { kg, em }. Vale enquanto for mais novo que a lista lida; ler o pátio de novo volta a valer a lista.
 export const manualValendo = (r, patio) => !!(r && r.patioManual && patio && r.patioManual.em > patio.em);
 // Momento do estoque deste retorno: o do peso à mão ou o da lista do pátio
 export const refDoRetorno = (r, patio) => manualValendo(r, patio) ? r.patioManual.em : patio && patio.em;
@@ -118,7 +118,22 @@ export function sucataNoPatio(patio, material, corridas) {
   return { kg: r1(nosso.reduce((t, i) => t + i.kg, 0) - depois), deTerceiro: r1(daqui.filter(i => !nosso.includes(i)).reduce((t, i) => t + i.kg, 0)), recipientes: nosso.map(i => i.recipiente) };
 }
 
-// Para quando a API do pátio existir: devolve o mesmo que lerPatio().
+// O mesmo que lerPatio(), pela API. em = hora da leitura (é ela que separa as corridas fundidas antes e depois).
+const RECIPIENTES = { BERCO: 'Berço', TAMBOR: 'Tambor', BAG: 'Bag' };
+const CLASSES = { RETORNO: 'Retorno', SUCATA: 'Sucata' };
 export async function lerDaApi() {
-  throw new Error('A API do pátio ainda não foi ligada.');
+  const em = new Date().toISOString();
+  const dados = await lerApi('engSucata');
+  const txt = v => String(v ?? '').trim();
+  const nomeDono = d => (/^prometals$/i.test(txt(d)) ? 'Prometals' : txt(d));
+  const recipientes = (dados.recipientes || []).map(r => {
+    const tipo = classe => [RECIPIENTES[r.tipoRecipiente] || txt(r.tipoRecipiente), CLASSES[classe] || ''].filter(Boolean).join(' ');
+    const base = { recipiente: txt(r.recipiente).toUpperCase(), endereco: txt(r.endereco).toUpperCase() };
+    const itens = (r.lotes || []).filter(l => +l.kg > 0).map(l => {
+      const classe = l.classe || r.classe;
+      return { ...base, tipo: tipo(classe), sucata: classe === 'SUCATA', dono: nomeDono(l.dono || r.dono), liga: txt(l.liga), lote: txt(l.lote) || 'Sem lote', kg: r1(+l.kg) };
+    });
+    return { ...base, tipo: tipo(r.classe), sucata: r.classe === 'SUCATA', dono: nomeDono(r.dono), itens };
+  });
+  return { recipientes, itens: recipientes.flatMap(r => r.itens), em, daApi: true };
 }

@@ -26,6 +26,7 @@ todos os usuários liberados veem e editam os mesmos dados, em tempo real.
 | `modelos_prometals/` | Lista comercial dos refinadores (`lista_comercial/`), com a base do Almoxarifado |
 | `modelos_clientes/` | Módulo Modelos de clientes: `painel/`, `modelos/`, `ficha_modelo/`, `devolucoes/`, `devolucao/`, `clientes/`, `importar_exportar/`, `configuracoes/`, `produto/`; base (`base_mcli.js`), documento de devolução (`folha_devolucao.js`, `logo_doc.jpg`), fotos (`fotos.js`), planilhas (`planilha.js`) |
 | `certificados/` | Módulo Certificados: `lista/`, `certificado/`, `assinatura_backup/`; base (`base_certificados.js`), folha A4 (`folha_certificado.js`), certificado automático (`auto.js`) |
+| `supabase/functions/api-prometals/` | Ponte que guarda a chave da API Prometals (publicada no Supabase, passo 5) |
 | `sistema/` | `configuracoes/` (forno, numeração, importação das planilhas, cópia de segurança) e `usuarios_acessos/` (só o administrador: quem vê e quem edita cada tela) |
 
 Cada tela é uma página própria, numa pasta com três arquivos: `index.html`, `<tela>.css` e `<tela>.js`.
@@ -69,6 +70,18 @@ Depois, **Configurações → Importar a planilha Controle de Corrida** → esco
 Traz o histórico das abas **Controle Corrida 2023, 2024…**: nº anual, recarga, nº do relatório e datas do laboratório. As corridas que já vieram da Calculo de Ligas são só completadas (as datas das duas planilhas às vezes diferem em alguns dias; o sistema casa pelo nº da corrida, OP, liga e carga). As outras entram como histórico, sem composição estimada.
 
 > As planilhas com dados **não** vão para o GitHub (o repositório é público). Deixe-as na pasta `planilhas_dados`, que é ignorada.
+
+## 5. Ligar a API Prometals (PCP, Histórico de corridas e Pátio)
+A chave da API fica guardada no Supabase, nunca no site nem no GitHub. É feito uma vez só, no projeto da Instrução de Processo:
+
+1. https://supabase.com/dashboard → abra o projeto → **Edge Functions → Secrets** → crie dois segredos:
+   `PROMETALS_API_URL` (o endereço que termina em `/exec`) e `PROMETALS_CHAVE` (a chave `pm_eng_…`).
+2. **Edge Functions → Deploy a new function → Via Editor** → nome **`api-prometals`** (exatamente assim) → apague o exemplo → cole o conteúdo de
+   `supabase/functions/api-prometals/index.ts` → **Deploy**.
+3. Nos detalhes da função, **desligue "Verify JWT"** e salve (a própria função confere o login do sistema).
+4. No sistema, clique em **Demandas → Atualizar do PCP**: a lista deve aparecer sozinha.
+
+Se a Prometals trocar a chave, mude só o segredo `PROMETALS_CHAVE`. Enquanto a ponte não estiver publicada, continua dando para copiar e colar (na mesma janela).
 
 ## Como funciona o Cálculo de Liga
 

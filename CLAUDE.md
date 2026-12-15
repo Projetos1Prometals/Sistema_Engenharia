@@ -26,9 +26,22 @@ em português. Visão geral e passo a passo de instalação: `LEIA-ME.md`.
 
 ## Versão (cache do navegador)
 - **Um número só** para tudo: `VERSAO` em `comum/casca.js` = o `?v=` de **todos** os `import`, `<script>` e `<link>`
-  (hoje 2.1.26). Ao mudar qualquer .js/.css, suba a versão em todos de uma vez
+  (hoje 2.1.27). Ao mudar qualquer .js/.css, suba a versão em todos de uma vez
   (`sed -i -E "s/\?v=[0-9]+\.[0-9]+\.[0-9]+/?v=X.Y.Z/g"` nos .js/.html), para o navegador não misturar arquivos novos com
   antigos do cache (e `casca.js`/`banco.js` não virarem duas cópias, o que quebra o acesso carregado).
+
+## API Prometals (PCP, Histórico de corridas, Pátio) — 2026-12-15
+- O outro sistema (Google Apps Script) liberou uma API **só de leitura**: `engPcp`, `engCorridas`, `engSucata` (POST text/plain
+  `{acao, dados:{chave,…}}`; HTTP sempre 200, conferir `ok`; máx. 60 chamadas/min). **A chave e o endereço da API nunca vão no código
+  nem no navegador** (repositório público): ficam nos segredos `PROMETALS_CHAVE` e `PROMETALS_API_URL` da ponte no Supabase (projeto da Instrução),
+  `supabase/functions/api-prometals/index.ts`, publicada com "Verify JWT" desligado. A ponte confere o login do Firebase lendo
+  `eng_acessos/<e-mail>` com o token da pessoa (qualquer cadastrado lê as três rotas; não confere por tela). Mudou o arquivo → publicar de novo no Supabase.
+- `comum/api_prometals.js`: `lerApi(acao, dados)` e a janela comum (`htmlLeitura()` / `ligarLeitura()`): lê ao abrir, mostra a prévia e só grava em
+  "Trazer para o sistema"; a colagem ficou recolhida, de reserva (abre sozinha se a leitura falhar). Cada `lerDaApi()` devolve o mesmo
+  formato da colagem: `pcp.js` (botão "Atualizar do PCP"), `historico_fs.js` ("Buscar OPs do FS", últimos 90 dias, sem as canceladas), `patio.js`
+  ("Atualizar do pátio", `em` = hora da leitura). No modo local a API não funciona (sem login).
+- PCP: `pcp.id` ("IT-0123") vale mais que a chave pedido|código|descrição#n; as coladas antes ganham o id na primeira leitura. Lista vazia da API não mexe no quadro.
+- Ainda não usadas: `saidasForno` (o que saiu do pátio para cada FS) e `todos: true` do `engPcp`.
 
 ## Cálculo de Liga (`calculo_liga/`)
 - `calculo.js`: contas sem tela (carga, composição estimada, saldos dos retornos). `base_liga.js`: dados e ajudantes.
@@ -53,8 +66,8 @@ em português. Visão geral e passo a passo de instalação: `LEIA-ME.md`.
   ficha, no boletim sai na Sucata depois das linhas fixas e no Consumo é a coluna de sucata "Sucata manual". Não desconta do "pátio X kg".
 - Tela Retornos mostra sempre **todos** (os chips Com saldo, Sem peso, Sem análise e Zerados saíram a pedido do usuário, 2026-12-10;
   os KPIs ficaram só como contagem, sem clique); filtros: liga e busca.
-- **Pátio de sucata e retorno** (o outro sistema, pedido do usuário, 2026-12-10; `calculo_liga/patio.js`, sem API ainda → `lerDaApi()`):
-  botão "Colar do pátio" (Retornos): lista do **modo lista** copiada (Recipiente · Endereço · Tipo · "Liga · lote (kg)" · Dono · Tara · Peso;
+- **Pátio de sucata e retorno** (o outro sistema, pedido do usuário, 2026-12-10; `calculo_liga/patio.js`):
+  botão "Atualizar do pátio" (Retornos; pela API). Na colagem de reserva: lista do **modo lista** copiada (Recipiente · Endereço · Tipo · "Liga · lote (kg)" · Dono · Tara · Peso;
   vários lotes na célula quebram a linha; `lerPatio()` aceita também o modo mapa, sem endereço). Lote "49-242" = corrida do retorno
   (`juntarComRetornos()`: refratário-anual do código; mais de um retorno com o nº → desempata pela liga). Grava a lista em
   `eng_config/patio` = `{ em, recipientes, itens }` (regra `edita(retornos|corridas|config)`). Retorno **sem peso** recebe
@@ -82,8 +95,8 @@ em português. Visão geral e passo a passo de instalação: `LEIA-ME.md`.
 - Ficha da corrida (2026-12-10): Temperatura só aceita número, com o "°C" fixo escrito no campo (`.com-unidade` em
   `ficha_corrida.css`); Corrida PCP (FS) sempre em maiúsculas (ao digitar e ao salvar).
 - **OPs dos produtos** da corrida (pedido do usuário, 2026-12-10; antes marcadas à caneta no FS): campo "OPs dos produtos" na ficha
-  (`corrida.opsProdutos`, `lerOps()`), além das "OPs da liga". Botão **"Colar OPs do FS"** (lista de Corridas; `historico_fs.js`,
-  sem API ainda → `lerDaApi()`): cola o "Histórico de Corridas" do outro sistema (Manufatura; blocos FS-0257 · liga, tabela
+  (`corrida.opsProdutos`, `lerOps()`), além das "OPs da liga". Botão **"Buscar OPs do FS"** (lista de Corridas; `historico_fs.js`,
+  pela API; de reserva, a colagem): lê o "Histórico de Corridas" do outro sistema (Manufatura; blocos FS-0257 · liga, tabela
   # · OP · Cliente · Código · Descrição · Moldes · Peso); cada FS vai para a corrida com o mesmo FS (`numFs()`): `opsProdutos` +
   `produtos` (detalhes, mostrados em tabela na ficha; ao salvar ficam só os das OPs que continuam no campo). Avisa FS sem corrida,
   liga diferente e "N outra OP não aparece por causa da busca". O certificado novo (à mão ou automático) traz `opsProdutos` em OPs Itens.
@@ -312,14 +325,13 @@ fundo branco, bordas pretas finas, cabeçalhos cinza.
   Janela da demanda: dados do PCP (só ver), Coluna (o status do quadro), observação e **"Status"** (antes "O que foi feito"; pedido do usuário,
   2026-12-11: `andamentos` sem `auto`, data = hoje). O último status (`ultimoStatus()`) aparece no cartão e na impressão (relatório: os da
   semana ou, sem eles, o último — também na parte 4. Demandas; `statusDa()` em `relatorio.js`).
-- **PCP** (`pcp.js`): por enquanto **colagem** (cartão Engenharia → selecionar → Ctrl+C → "Colar do PCP"). Aceita a tabela da tela
+- **PCP** (`pcp.js`): botão "Atualizar do PCP", pela API; de reserva, **colagem** (cartão Engenharia → selecionar → Ctrl+C). A colagem aceita a tabela da tela
   (OP · Pedido · Cliente · Código · Descrição · Qtd · Liga · Prazo · Moldes · Peso · Processo; colunas achadas pela do **Prazo**,
   a última célula só "dd/mm", não contando da esquerda — a caixinha, o "—" da OP e a seleção começada no meio mudam a contagem;
   só Processo = ENGENHARIA) e a da **impressão** (# · OP · … · Liga; sem data, a Liga é a última célula preenchida). O prazo não
   é guardado. Chave = pedido|código|descrição#nº da repetição (o PCP tem linhas iguais); id `pcp-<chave>`. Recolar atualiza os
   dados do PCP e mantém status/andamento; a que sumiu sai do quadro se ninguém mexeu nela (`intocada()`), senão fica com
-  "fora do PCP" (`foraDoPcp`). A **API** do PCP (o usuário vai pedir) entra em `lerDaApi()` (mesmas linhas de `lerColagem()`);
-  o login/chave **não** pode ir no código (repositório público): sessão guardada no navegador, como a da Instrução.
+  "fora do PCP" (`foraDoPcp`).
 - **Relatório da semana** = botão da tela (`relatorio.js`, janela; não é página — o endereço antigo `relatorio_semanal/` vai para
   Demandas pelo `404.html`): com o que está no quadro agora, semana atual (segunda a domingo, nº ISO): 1. Concluídas na semana,
   2. Em andamento, 3. Planejado para a próxima semana, 4. Demandas, 5. Observações. Cada parte é uma tabela no formato da impressão

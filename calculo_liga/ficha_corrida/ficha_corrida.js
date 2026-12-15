@@ -3,14 +3,14 @@
 //  (equivalente à aba PREENCHIMENTO + boletim + laboratório)
 //  ?id=<id da corrida>; sem id = nova corrida.
 // =====================================================================
-import * as banco from '../../comum/banco.js?v=2.1.26';
-import { definirTrilha, aviso, janela, esc, num, fmt, fmtKg, hoje, icone, podeEditar, endereco, parametro, ir } from '../../comum/casca.js?v=2.1.26';
+import * as banco from '../../comum/banco.js?v=2.1.27';
+import { definirTrilha, aviso, janela, esc, num, fmt, fmtKg, hoje, icone, podeEditar, endereco, parametro, ir } from '../../comum/casca.js?v=2.1.27';
 import {
   ELEMENTOS, ELEMENTOS_LAB_EXTRA, COL, mesmaLiga, calcular, situacaoElemento, numeroCorrida, codigoRetornoDaCorrida, idLivre, corridaComNumero,
   lerOps, temAnalise, normLiga, baixaDoRetorno, anoCorrida, corridaPrevista,
-} from '../calculo.js?v=2.1.26';
-import { S, C, ED, cfg, proximosNumeros, avancarContadores, ligaDe, sucatas, ferroligas, semMeta, ent, entNum, optLigas, fmtComp, url, iniciarTela, aoMudarDados, usoNoSaldo, usoNoSaldoDoRetorno } from '../base_liga.js?v=2.1.26';
-import { sucataNoPatio } from '../patio.js?v=2.1.26';
+} from '../calculo.js?v=2.1.27';
+import { S, C, ED, cfg, proximosNumeros, avancarContadores, ligaDe, sucatas, ferroligas, semMeta, ent, entNum, optLigas, fmtComp, url, iniciarTela, aoMudarDados, usoNoSaldo, usoNoSaldoDoRetorno } from '../base_liga.js?v=2.1.27';
+import { sucataNoPatio } from '../patio.js?v=2.1.27';
 
 let editor = null;     // corrida aberta: { id, d (rascunho), sujo }
 iniciarTela({
@@ -100,7 +100,7 @@ function paginaCorrida(id) {
       </div>
       ${(d.produtos || []).length ? `<div class="tab-wrap" style="margin-top:10px"><table class="tab"><thead><tr><th>OP</th><th>Cliente</th><th>Código</th><th>Descrição</th><th class="dir">Moldes</th><th class="dir">Peso (kg)</th></tr></thead><tbody>
         ${d.produtos.map(p => `<tr><td><b>${esc(p.op)}</b></td><td>${esc(p.cliente)}</td><td>${esc(p.codigo)}</td><td>${esc(p.descricao)}</td><td class="dir num">${p.moldes || ""}</td><td class="dir num">${p.peso ? fmtKg(p.peso) : ""}</td></tr>`).join("")}
-        </tbody></table><p class="mut" style="font-size:12px;margin:6px 0 0">Do Histórico de Corridas do outro sistema (Corridas → Colar OPs do FS).</p></div>` : ""}
+        </tbody></table><p class="mut" style="font-size:12px;margin:6px 0 0">Do Histórico de Corridas do outro sistema (Corridas → Buscar OPs do FS).</p></div>` : ""}
       </div></div>
 
       <div class="cartao"><h2>Norma × composição<span class="cresce"></span><span class="legenda"><i class="st-baixo">BAIXO</i><i class="st-ok">OK</i><i class="st-alto">ALTO</i></span></h2>
@@ -384,7 +384,7 @@ function paginaCorrida(id) {
       data: n.data || '', ano, anual: n.anual, refratario: n.refratario,
       liga: liga ? liga.nome : n.liga, ligaId: liga ? liga.id : normLiga(n.liga),
       fs: (n.fs || '').trim().toUpperCase(), ops: n.ops, opsProdutos: n.opsProdutos, temperatura: n.temperatura,
-      // detalhes das OPs dos produtos vindos do Histórico de Corridas (Corridas → Colar OPs do FS): ficam só os das OPs que continuam
+      // detalhes das OPs dos produtos vindos do Histórico de Corridas (Corridas → Buscar OPs do FS): ficam só os das OPs que continuam
       produtos: ((orig && orig.produtos) || []).filter(p => n.opsProdutos.includes(p.op)),
       retornos: n.retornos, manuais: n.manuais, materiais: n.materiais,
       carga: ed.importada ? orig.carga : Math.round(calc.carga * 10) / 10,

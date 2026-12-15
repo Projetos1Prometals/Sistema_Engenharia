@@ -11,12 +11,12 @@
 //  Demanda (coleção eng_demandas):
 //   { origem: 'pcp' | 'interna', titulo (só a interna), status, observacao,
 //     andamentos: [{ data, texto, auto, por }], concluidoEm, criadoEm,
-//     pcp: { chave, op, pedido, cliente, codigo, descricao, qtd, liga }, foraDoPcp }
-//  As do PCP entram pela colagem da tabela do PCP (pcp.js); as internas (layout,
+//     pcp: { id, chave, op, pedido, cliente, codigo, descricao, qtd, liga }, foraDoPcp }
+//  As do PCP entram pela API do PCP, "Atualizar do PCP" (pcp.js); as internas (layout,
 //  melhorias…) são criadas aqui. "O que foi feito" (andamentos sem auto) vai para o relatório.
 // =====================================================================
-import * as banco from '../comum/banco.js?v=2.1.26';
-import { montar, aviso, janela, esc, fmtData, hoje, podeEditar, podeVer, semAcesso, endereco, modoLeitura } from '../comum/casca.js?v=2.1.26';
+import * as banco from '../comum/banco.js?v=2.1.27';
+import { montar, aviso, janela, esc, fmtData, hoje, podeEditar, podeVer, semAcesso, endereco, modoLeitura } from '../comum/casca.js?v=2.1.27';
 
 export const COL = { demandas: 'eng_demandas', semanas: 'eng_demandas_semanas' };
 export const TELA = 'demandas';
@@ -161,7 +161,7 @@ export function abrirDemanda(existente, novaStatus = 'a_fazer') {
     botoes: [
       ...(existente ? [{ texto: 'Excluir', cls: 'perigo', esquerda: true, acao: async () => {
         const msg = d.origem === 'pcp' && !d.foraDoPcp
-          ? 'Excluir esta demanda? Ela ainda está no PCP e volta na próxima colagem. Para tirar da frente, prefira passar para Concluído.'
+          ? 'Excluir esta demanda? Ela ainda está no PCP e volta na próxima atualização. Para tirar da frente, prefira passar para Concluído.'
           : 'Excluir esta demanda?';
         if (!confirm(msg)) return false;
         await banco.apagar(COL.demandas, d.id).catch(e => aviso('Não consegui excluir (' + e.message + ').', 'erro'));

@@ -3,13 +3,14 @@
 //  Colunas = status: Demandas (a fazer) · Planejado · Em andamento · Concluído. Arraste o cartão para
 //  mudar de coluna; clique para ver/escrever o que foi feito. O cartão mostra só o que o PCP
 //  mostra (OP, Pedido, Cliente, Código, Descrição, Qtd, Liga). Sem data de entrega.
-//  Botões: Relatório da semana (relatorio.js), Colar do PCP (pcp.js) e Nova demanda (interna).
+//  Botões: Relatório da semana (relatorio.js), Atualizar do PCP (pcp.js) e Nova demanda (interna).
 // =====================================================================
-import * as banco from '../../comum/banco.js?v=2.1.26';
-import { aviso, janela, esc, icone, filtroDaTela } from '../../comum/casca.js?v=2.1.26';
-import { S, C, ED, COL, STATUS, iniciarTela, aoMudarDados, abrirDemanda, aplicarStatus, gravar, clone, colunaDe, camposPcp, norm, ultimoStatus, dm } from '../base_demandas.js?v=2.1.26';
-import { lerColagem, juntarComPcp } from '../pcp.js?v=2.1.26';
-import { abrirRelatorio } from '../relatorio.js?v=2.1.26';
+import * as banco from '../../comum/banco.js?v=2.1.27';
+import { aviso, janela, esc, icone, filtroDaTela } from '../../comum/casca.js?v=2.1.27';
+import { S, C, ED, COL, STATUS, iniciarTela, aoMudarDados, abrirDemanda, aplicarStatus, gravar, clone, colunaDe, camposPcp, norm, ultimoStatus, dm } from '../base_demandas.js?v=2.1.27';
+import { htmlLeitura, ligarLeitura } from '../../comum/api_prometals.js?v=2.1.27';
+import { lerColagem, lerDaApi, juntarComPcp } from '../pcp.js?v=2.1.27';
+import { abrirRelatorio } from '../relatorio.js?v=2.1.27';
 
 const f = filtroDaTela('demandas', { q: '', todasConcluidas: false });
 const MAX_CONCLUIDAS = 15;          // na coluna Concluído, só as mais recentes (o resto com "mostrar todas")
@@ -22,7 +23,7 @@ function pagina() {
     <div class="cab">
       <div class="cresce"><h1 class="titulo">Demandas da Engenharia</h1><p class="sub">Arraste o cartão para mudar o status. Clique no cartão para escrever o status.</p></div>
       <button class="btn" id="btRel">${icone('documento')} Relatório da semana</button>
-      <button class="btn so-ed" id="btPcp">${icone('subir')} Colar do PCP</button>
+      <button class="btn so-ed" id="btPcp">${icone('baixar')} Atualizar do PCP</button>
       <button class="btn pri so-ed" id="btNova">${icone('mais')} Nova demanda</button>
     </div>
     <div class="busca livre quadro-busca">${icone('busca')}<input class="ent" id="q" placeholder="Buscar por pedido, cliente, código, descrição…" value="${esc(f.q)}" autocomplete="off"></div>
@@ -31,7 +32,7 @@ function pagina() {
   q.oninput = () => { f.q = q.value; atualizar(); };
   C.querySelector('#btRel').onclick = abrirRelatorio;
   C.querySelector('#btNova').onclick = () => abrirDemanda(null);
-  C.querySelector('#btPcp').onclick = colarDoPcp;
+  C.querySelector('#btPcp').onclick = atualizarDoPcp;
   const qd = C.querySelector('#quadro');
   qd.onclick = e => {
     const mais = e.target.closest('[data-nova]'); if (mais) { abrirDemanda(null, mais.dataset.nova); return; }
@@ -88,46 +89,46 @@ function cartao(d) {
 }
 
 // ---------------------------------------------------------------------
-// Colar do PCP: tabela copiada do PCP · Monitor (Processo = ENGENHARIA)
+// Atualizar do PCP: os itens do cartão Engenharia, pela API (de reserva, a tabela copiada e colada)
 // ---------------------------------------------------------------------
-function colarDoPcp() {
+function atualizarDoPcp() {
   let lido = { linhas: [], ignoradas: 0 };
+  const juntar = el => juntarComPcp(lido.linhas, S.demandas, { listaCompleta: lido.daApi || el.querySelector('#pCompleta').checked, col: COL.demandas });
   janela({
-    titulo: 'Colar do PCP · Monitor', larga: true,
-    html: `<ol class="dem-passos">
-        <li>No PCP · Monitor, clique no cartão <b>Engenharia</b> (ou use a impressão da lista).</li>
-        <li>Selecione a tabela com o mouse, do cabeçalho até a última linha, e dê <b>Ctrl+C</b>.</li>
-        <li>Clique na caixa abaixo e dê <b>Ctrl+V</b>.</li>
-      </ol>
-      <textarea class="ent" id="pTexto" rows="6" placeholder="Cole aqui a tabela do PCP…"></textarea>
-      <label class="dem-check"><input type="checkbox" id="pCompleta" checked> É a lista completa da Engenharia: as que não vieram saem do quadro (se já tinham algo registrado aqui, ficam com o aviso "fora do PCP")</label>
-      <div id="pPrev" class="dem-prev"></div>`,
+    titulo: 'Atualizar do PCP · Monitor', larga: true,
+    html: htmlLeitura([
+      'No PCP · Monitor, clique no cartão <b>Engenharia</b> (ou use a impressão da lista).',
+      'Selecione a tabela com o mouse, do cabeçalho até a última linha, e dê <b>Ctrl+C</b>.',
+      'Clique na caixa abaixo e dê <b>Ctrl+V</b>.',
+    ], `<textarea class="ent" id="pTexto" rows="6" placeholder="Cole aqui a tabela do PCP…"></textarea>
+      <label class="dem-check"><input type="checkbox" id="pCompleta" checked> É a lista completa da Engenharia: as que não vieram saem do quadro (se já tinham algo registrado aqui, ficam com o aviso "fora do PCP")</label>`)
+      + '<div id="pPrev" class="dem-prev"></div>',
     aoAbrir: el => {
       const t = el.querySelector('#pTexto');
       const prev = () => {
-        lido = lerColagem(t.value);
-        const r = juntarComPcp(lido.linhas, S.demandas, { listaCompleta: el.querySelector('#pCompleta').checked, col: COL.demandas });
         const p = el.querySelector('#pPrev');
-        if (!t.value.trim()) { p.innerHTML = ''; return; }
+        if (!lido.daApi && !t.value.trim()) { p.innerHTML = ''; return; }
         if (!lido.linhas.length) {
-          p.innerHTML = `<div class="faixa verm">Não achei linhas do PCP no que foi colado. Selecione a tabela inteira e copie de novo.${lido.ignoradas ? ` (${lido.ignoradas} linha(s) de outro processo foram deixadas de fora.)` : ''}</div>`;
+          p.innerHTML = lido.daApi ? '<div class="faixa lar">O PCP não devolveu nenhum item na Engenharia. Nada será mudado no quadro.</div>'
+            : `<div class="faixa verm">Não achei linhas do PCP no que foi colado. Selecione a tabela inteira e copie de novo.${lido.ignoradas ? ` (${lido.ignoradas} linha(s) de outro processo foram deixadas de fora.)` : ''}</div>`;
           return;
         }
+        const r = juntar(el);
         p.innerHTML = `<p><b>${lido.linhas.length}</b> linha(s) da Engenharia${lido.ignoradas ? ` (${lido.ignoradas} de outros processos ficaram de fora)` : ''}:
             <span class="pilula lar">${r.novas.length} nova(s)</span> <span class="pilula">${r.atualizadas.length} atualizada(s)</span>
             ${r.sairam.length ? `<span class="pilula">${r.sairam.length} ficam com "fora do PCP"</span>` : ''}
             ${r.removidas.length ? `<span class="pilula" title="Não estão mais no PCP e não tinham nada registrado aqui">${r.removidas.length} sai(em) do quadro</span>` : ''}
           <div class="tab-wrap" style="max-height:38vh;overflow:auto"><table class="tab"><thead><tr><th>OP</th><th>Pedido</th><th>Cliente</th><th>Código</th><th>Descrição</th><th>Qtd</th><th>Liga</th><th></th></tr></thead><tbody>
           ${lido.linhas.map(l => `<tr><td>${esc(l.op || '-')}</td><td>${esc(l.pedido)}</td><td>${esc(l.cliente)}</td><td>${esc(l.codigo)}</td><td>${esc(l.descricao)}</td><td>${esc(l.qtd)}</td><td>${esc(l.liga)}</td>
-            <td>${r.novas.some(n => n.pcp.chave === l.chave) ? '<span class="tag info">nova</span>' : ''}</td></tr>`).join('')}
+            <td>${r.novas.some(n => n.pcp.chave === l.chave && (n.pcp.id || '') === (l.id || '')) ? '<span class="tag info">nova</span>' : ''}</td></tr>`).join('')}
           </tbody></table></div>`;
       };
-      t.oninput = prev;
       el.querySelector('#pCompleta').onchange = prev;
+      ligarLeitura(el, { ler: lerDaApi, aoLer: r => { lido = r; prev(); }, aoColar: s => { lido = lerColagem(s); prev(); } });
     },
     botoes: [{ texto: 'Cancelar' }, { texto: 'Trazer para o sistema', cls: 'pri', acao: async el => {
-      if (!lido.linhas.length) { aviso('Cole a tabela do PCP primeiro.', 'erro'); return false; }
-      const r = juntarComPcp(lido.linhas, S.demandas, { listaCompleta: el.querySelector('#pCompleta').checked, col: COL.demandas });
+      if (!lido.linhas.length) { aviso('Nada lido do PCP ainda.', 'erro'); return false; }
+      const r = juntar(el);
       try { if (r.ops.length) await banco.emLote(r.ops); }
       catch (e) { console.error(e); aviso('Não consegui gravar (' + e.message + ').', 'erro'); return false; }
       aviso(`PCP: ${r.novas.length} nova(s), ${r.atualizadas.length} atualizada(s)${r.sairam.length ? ', ' + r.sairam.length + ' saíram' : ''}${r.removidas.length ? ', ' + r.removidas.length + ' removida(s)' : ''}.`);

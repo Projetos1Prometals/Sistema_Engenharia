@@ -1,12 +1,16 @@
 // =====================================================================
 //  calculo_liga/historico_fs.js — OPs dos produtos de cada corrida, sem tela
 //  Vêm do "Histórico de Corridas" do outro sistema (Manufatura): um bloco por FS
-//  com as OPs que vão para a produção com aquela corrida. Por enquanto por colagem
-//  (Corridas → "Colar do histórico (FS)"); a API entra em lerDaApi().
+//  com as OPs que vão para a produção com aquela corrida. Lidas pela API (Corridas →
+//  "Buscar OPs do FS"; lerDaApi(), rota engCorridas) ou, de reserva, pela colagem:
 //    FS-0257  SFK  10/12/2026 06:12  almir.rogerio  33 moldes  690,5 kg
 //    #  OP  CLIENTE  CÓDIGO  DESCRIÇÃO  MOLDES  PESO  AÇÃO
 //    1  3622  AVELINO BRAGAGNOLO…  26SF5560-2  JOGO DE DISCO…  23  540,5 kg
 // =====================================================================
+import { hoje } from '../comum/casca.js?v=2.1.27';
+import { lerApi } from '../comum/api_prometals.js?v=2.1.27';
+
+const DIAS_API = 90;          // corridas dos últimos N dias
 const FS = /\bFS\s*-?\s*(\d{1,6})\b/i;
 const kgBR = s => { s = String(s || '').replace(/kg/i, '').trim(); return +(s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s) || 0; };
 // "FS-0257", "fs 257" → "257" (para comparar com o FS da corrida)
@@ -46,6 +50,9 @@ export function lerHistoricoFs(texto) {
   return { blocos, escondidas };
 }
 
+// para comparar sem depender da ordem dos campos (o banco pode devolver em outra ordem)
+const textoProdutos = l => JSON.stringify((l || []).map(p => [p.op, p.cliente, p.codigo, p.descricao, +p.moldes || 0, +p.peso || 0]));
+
 // Liga cada FS à corrida com o mesmo FS. Devolve { achadas: [{ corrida, bloco, ops, muda }], semCorrida: [bloco] }
 export function juntarComCorridas(blocos, corridas) {
   const porFs = new Map();
@@ -55,12 +62,22 @@ export function juntarComCorridas(blocos, corridas) {
     const cs = porFs.get(n) || [];
     if (!cs.length) { semCorrida.push(b); continue; }
     const ops = [...new Set(b.produtos.map(p => p.op))];
-    for (const c of cs) achadas.push({ corrida: c, bloco: b, ops, muda: (c.opsProdutos || []).join(',') !== ops.join(',') || JSON.stringify(c.produtos || []) !== JSON.stringify(b.produtos) });
+    for (const c of cs) achadas.push({ corrida: c, bloco: b, ops, muda: (c.opsProdutos || []).join(',') !== ops.join(',') || textoProdutos(c.produtos) !== textoProdutos(b.produtos) });
   }
   return { achadas, semCorrida };
 }
 
-// Para quando a API do histórico existir: devolve o mesmo que lerHistoricoFs().
+// O mesmo que lerHistoricoFs(), pela API: corridas dos últimos 90 dias, menos as canceladas
 export async function lerDaApi() {
-  throw new Error('A API do histórico de corridas ainda não foi ligada.');
+  const d = new Date(hoje() + 'T12:00:00Z');
+  d.setUTCDate(d.getUTCDate() - DIAS_API);
+  const { corridas = [] } = await lerApi('engCorridas', { de: d.toISOString().slice(0, 10), ate: hoje() });
+  const txt = v => String(v ?? '').trim();
+  const blocos = new Map();
+  for (const c of corridas) {
+    const n = numFs(c.fs);
+    const produtos = (c.ops || []).filter(o => txt(o.op)).map(o => ({ op: txt(o.op), cliente: txt(o.cliente), codigo: txt(o.codigo), descricao: txt(o.descricao), moldes: +o.moldes || 0, peso: +o.peso || 0 }));
+    if (n && c.status !== 'CANCELADA' && produtos.length) blocos.set(n, { fs: c.fs, liga: txt(c.liga), produtos });
+  }
+  return { blocos, escondidas: 0, daApi: true };
 }
