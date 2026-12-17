@@ -3,8 +3,8 @@
 //  API só de leitura: engPcp, engCorridas e engSucata. A chave NÃO fica aqui: quem chama a API é a
 //  ponte no Supabase (supabase/functions/api-prometals), que confere o login do Firebase da pessoa.
 // =====================================================================
-import { tokenLogin } from './banco.js?v=2.1.31';
-import { esc } from './casca.js?v=2.1.31';
+import { tokenLogin } from './banco.js?v=2.1.32';
+import { esc } from './casca.js?v=2.1.32';
 
 const PONTE = 'https://etvoolebvbycbqoclyyz.supabase.co/functions/v1/super-handler';   // nome com que a função api-prometals foi criada no Supabase (não dá para renomear)
 const MENSAGENS = {

@@ -1,9 +1,9 @@
 // =====================================================================
 //  modelos_clientes/clientes/clientes.js — clientes (dados do "ID Cliente" do documento)
 // =====================================================================
-import { esc, icone } from '../../comum/casca.js?v=2.1.31';
-import { norm, digitos } from '../planilha.js?v=2.1.31';
-import { S, filtros, iniciarTela, mostrar, bt } from '../base_mcli.js?v=2.1.31';
+import { esc, icone } from '../../comum/casca.js?v=2.1.32';
+import { norm, digitos } from '../planilha.js?v=2.1.32';
+import { S, filtros, iniciarTela, mostrar, bt } from '../base_mcli.js?v=2.1.32';
 
 iniciarTela({ menu: 'mcli-clientes', desenhar: paginaClientes });
 

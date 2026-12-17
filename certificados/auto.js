@@ -7,8 +7,8 @@
 //    O retorno guarda "certificadoAuto" para não criar de novo (nem se o
 //    certificado for excluído).
 // =====================================================================
-import { COL, acharLiga, temAnalise, valorLab } from '../calculo_liga/calculo.js?v=2.1.31';
-import { DEF, FIXED, QALL, SEC_AFTER_Q, clone, hojeBR, abaFrom, shiftNum } from './folha_certificado.js?v=2.1.31';
+import { COL, acharLiga, temAnalise, valorLab } from '../calculo_liga/calculo.js?v=2.1.32';
+import { DEF, FIXED, QALL, SEC_AFTER_Q, clone, hojeBR, abaFrom, shiftNum } from './folha_certificado.js?v=2.1.32';
 
 export const COL_CERTS = 'eng_certificados';
 // Análise para a folha, escrita como no laudo ("0,0090", "ND"). r = { analise, analiseTexto } (retorno ou PDF lido)

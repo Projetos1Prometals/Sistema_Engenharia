@@ -5,7 +5,7 @@
 //  Usa a biblioteca pdf.js, carregada só quando precisa. Funciona com PDF
 //  de texto (o que o laboratório manda); PDF escaneado (foto) não tem texto.
 // =====================================================================
-import { ehND } from './calculo.js?v=2.1.31';
+import { ehND } from './calculo.js?v=2.1.32';
 
 const PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 

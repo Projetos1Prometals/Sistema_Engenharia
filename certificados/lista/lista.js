@@ -3,15 +3,15 @@
 //  Busca pela OP (em qual corrida ela está), corrida, material, cliente…
 //  ?novo=<id da corrida> abre a janela "Novo certificado" já com a corrida.
 // =====================================================================
-import * as banco from '../../comum/banco.js?v=2.1.31';
-import { aviso, janela, esc, icone, parametro, filtroDaTela, ir } from '../../comum/casca.js?v=2.1.31';
-import { numeroCorrida } from '../../calculo_liga/calculo.js?v=2.1.31';
-import { criarCertificadosDe, retornosSemCertificado, mesmaCorrida } from '../auto.js?v=2.1.31';
-import { FIXED, DEF, clone, hojeBR, abaFrom, setQuimica, SEC_AFTER_Q, shiftNum } from '../folha_certificado.js?v=2.1.31';
+import * as banco from '../../comum/banco.js?v=2.1.32';
+import { aviso, janela, esc, icone, parametro, filtroDaTela, ir } from '../../comum/casca.js?v=2.1.32';
+import { numeroCorrida } from '../../calculo_liga/calculo.js?v=2.1.32';
+import { criarCertificadosDe, retornosSemCertificado, mesmaCorrida } from '../auto.js?v=2.1.32';
+import { FIXED, DEF, clone, hojeBR, abaFrom, setQuimica, SEC_AFTER_Q, shiftNum } from '../folha_certificado.js?v=2.1.32';
 import {
   S, C, ED, url, iniciarTela, aoMudarDados, norm, opTokens, primeiraLinha, uid, nextOrdem, nomeLivre, maisRecente, corridaDe, nomeCorrida, descCorrida,
   analiseDaCorrida, quimicaDe, gravar, abrir, imprimir, baixarPdf, padraoOps, enterNasOps,
-} from '../base_certificados.js?v=2.1.31';
+} from '../base_certificados.js?v=2.1.32';
 
 const busca = filtroDaTela('certificados', { q: '' });
 busca.sel = new Set();
