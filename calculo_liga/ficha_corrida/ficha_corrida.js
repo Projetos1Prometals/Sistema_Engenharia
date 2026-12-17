@@ -3,14 +3,15 @@
 //  (equivalente à aba PREENCHIMENTO + boletim + laboratório)
 //  ?id=<id da corrida>; sem id = nova corrida.
 // =====================================================================
-import * as banco from '../../comum/banco.js?v=2.1.30';
-import { definirTrilha, aviso, janela, esc, num, fmt, fmtKg, hoje, icone, podeEditar, endereco, parametro, ir } from '../../comum/casca.js?v=2.1.30';
+import * as banco from '../../comum/banco.js?v=2.1.31';
+import { definirTrilha, aviso, janela, esc, num, fmt, fmtKg, hoje, icone, podeEditar, endereco, parametro, ir } from '../../comum/casca.js?v=2.1.31';
 import {
   ELEMENTOS, ELEMENTOS_LAB_EXTRA, COL, mesmaLiga, calcular, situacaoElemento, numeroCorrida, codigoRetornoDaCorrida, idLivre, corridaComNumero,
   lerOps, temAnalise, normLiga, baixaDoRetorno, anoCorrida, corridaPrevista,
-} from '../calculo.js?v=2.1.30';
-import { S, C, ED, cfg, proximosNumeros, avancarContadores, ligaDe, sucatas, ferroligas, semMeta, ent, entNum, optLigas, fmtComp, url, iniciarTela, aoMudarDados, usoNoSaldo, usoNoSaldoDoRetorno } from '../base_liga.js?v=2.1.30';
-import { sucataNoPatio } from '../patio.js?v=2.1.30';
+} from '../calculo.js?v=2.1.31';
+import { S, C, ED, cfg, proximosNumeros, avancarContadores, ligaDe, sucatas, ferroligas, semMeta, ent, entNum, optLigas, fmtComp, url, iniciarTela, aoMudarDados, usoNoSaldo, usoNoSaldoDoRetorno } from '../base_liga.js?v=2.1.31';
+import { sucataNoPatio } from '../patio.js?v=2.1.31';
+import { numFs, lerFsDaApi, diferencaOps } from '../historico_fs.js?v=2.1.31';
 
 let editor = null;     // corrida aberta: { id, d (rascunho), sujo }
 iniciarTela({
@@ -97,10 +98,9 @@ function paginaCorrida(id) {
         <label class="campo">Corrida PCP (FS)${ent('data-f="fs" placeholder="ex.: FS-0225" style="text-transform:uppercase"', d.fs)}</label>
         <label class="campo" style="grid-column:span 2">OPs da liga${ent('data-f="opsTexto" placeholder="ex.: 3480, 3481, 3496"', d.opsTexto)}</label>
         <label class="campo" style="grid-column:span 4" title="As OPs de cada produto que vai nesta liga (as marcadas à caneta no FS)">OPs dos produtos${ent('data-f="opsProdutosTexto" placeholder="ex.: 3470, 3616, 3553, 3558 (pode colar uma coluna do Excel)"', d.opsProdutosTexto)}</label>
+        <div class="so-ed" style="grid-column:span 2;align-self:end"><button class="btn" type="button" id="btAtualizarFs" title="Lê de novo este FS no outro sistema e troca as OPs dos produtos (romaneio) pelas de agora">${icone('reciclar')} Atualizar do FS</button></div>
       </div>
-      ${(d.produtos || []).length ? `<div class="tab-wrap" style="margin-top:10px"><table class="tab"><thead><tr><th>OP</th><th>Cliente</th><th>Código</th><th>Descrição</th><th class="dir">Moldes</th><th class="dir">Peso (kg)</th></tr></thead><tbody>
-        ${d.produtos.map(p => `<tr><td><b>${esc(p.op)}</b></td><td>${esc(p.cliente)}</td><td>${esc(p.codigo)}</td><td>${esc(p.descricao)}</td><td class="dir num">${p.moldes || ""}</td><td class="dir num">${p.peso ? fmtKg(p.peso) : ""}</td></tr>`).join("")}
-        </tbody></table><p class="mut" style="font-size:12px;margin:6px 0 0">Do Histórico de Corridas do outro sistema (Corridas → Buscar OPs do FS).</p></div>` : ""}
+      <div id="fsInfo"></div><div id="boxProdutos"></div>
       </div></div>
 
       <div class="cartao"><h2>Norma × composição<span class="cresce"></span><span class="legenda"><i class="st-baixo">BAIXO</i><i class="st-ok">OK</i><i class="st-alto">ALTO</i></span></h2>
@@ -187,6 +187,7 @@ function paginaCorrida(id) {
   C.querySelector('#btAddMan').onclick = () => { d.manuais.push({ desc: '', kg: '', analise: {} }); montarManuais(); };
   C.querySelector('#btAddSucMan').onclick = () => { d.manuais.push({ tipo: 'sucata', desc: '', mp: '', kg: '', analise: {} }); montarManuais(); };
   C.querySelector('#btSalvar').onclick = salvarCorrida;
+  C.querySelector('#btAtualizarFs').onclick = atualizarDoFs;
   C.querySelector('#btBoletim').onclick = () => { atualizarContas(); window.print(); };
   const btEx = C.querySelector('#btExcluir');
   if (btEx) btEx.onclick = excluirCorrida;
@@ -213,7 +214,40 @@ function paginaCorrida(id) {
     return calcular(normalizar(d), { materiais: S.materiais, retornosPorCodigo: S.retPorCod });
   }
 
-  function montarListas() { montarRetornos(); montarMateriais(); montarManuais(); montarLab(); atualizarTitulo(); atualizarContas(); }
+  // Detalhes das OPs dos produtos (romaneio), vindos do Histórico de Corridas do outro sistema
+  function montarProdutos() {
+    C.querySelector('#boxProdutos').innerHTML = (d.produtos || []).length ? `<div class="tab-wrap" style="margin-top:10px"><table class="tab"><thead><tr><th>OP</th><th>Cliente</th><th>Código</th><th>Descrição</th><th class="dir">Moldes</th><th class="dir">Peso (kg)</th></tr></thead><tbody>
+      ${d.produtos.map(p => `<tr><td><b>${esc(p.op)}</b></td><td>${esc(p.cliente)}</td><td>${esc(p.codigo)}</td><td>${esc(p.descricao)}</td><td class="dir num">${p.moldes || ''}</td><td class="dir num">${p.peso ? fmtKg(p.peso) : ''}</td></tr>`).join('')}
+      </tbody></table><p class="mut" style="font-size:12px;margin:6px 0 0">Do Histórico de Corridas do outro sistema. Se o FS mudar lá, clique em "Atualizar do FS".</p></div>` : '';
+  }
+  // O FS mudou no outro sistema: troca as OPs dos produtos e os detalhes pelos de agora. Só grava ao salvar a corrida.
+  async function atualizarDoFs() {
+    const fs = d.fs;
+    if (!numFs(fs)) return aviso('Preencha a Corrida PCP (FS), ex.: FS-0257.', 'erro');
+    const bt = C.querySelector('#btAtualizarFs'), info = C.querySelector('#fsInfo');
+    const dizer = (cls, html) => { info.innerHTML = `<div class="faixa ${cls}" style="margin:10px 0 0">${html}</div>`; };
+    bt.disabled = true;
+    info.innerHTML = `<p class="mut" style="margin:10px 0 0">Lendo o ${esc(fs)} no outro sistema…</p>`;
+    try {
+      const b = await lerFsDaApi(fs);
+      if (!info.isConnected) return;
+      if (numFs(d.fs) !== numFs(fs)) { info.innerHTML = ''; return; }   // trocou o FS enquanto lia
+      const dif = diferencaOps(lerOps(d.opsProdutosTexto), d.produtos, b.produtos);
+      const outraLiga = b.liga && d.liga && !mesmaLiga(S.ligas, b.liga, d.liga) ? ` <b>Atenção:</b> no outro sistema a liga deste FS é ${esc(b.liga)}.` : '';
+      if (dif.igual) { dizer('lar', `O ${esc(b.fs)} já está igual ao do outro sistema.${outraLiga}`); return; }
+      d.opsProdutosTexto = dif.ops.join(', ');
+      d.produtos = b.produtos;
+      C.querySelector('[data-f="opsProdutosTexto"]').value = d.opsProdutosTexto;
+      montarProdutos(); marcarSujo(); atualizarContas();
+      const partes = [['Entrou', dif.entraram], ['Saiu', dif.sairam], ['Mudou', dif.mudaram]].filter(x => x[1].length).map(([t, l]) => `${t}: <b>${esc(l.join(', '))}</b>`);
+      dizer('lar', `${esc(b.fs)} atualizado. ${partes.join(' · ')}. Confira e clique em <b>Salvar corrida</b>.${outraLiga}`);
+    } catch (e) {
+      console.warn('FS', e);
+      if (info.isConnected) dizer('verm', `Não atualizei o ${esc(fs)}: ${esc(e.message)}. As OPs da ficha não mudaram.`);
+    } finally { bt.disabled = false; }
+  }
+
+  function montarListas() { montarProdutos(); montarRetornos(); montarMateriais(); montarManuais(); montarLab(); atualizarTitulo(); atualizarContas(); }
 
   function montarRetornos() {
     const box = C.querySelector('#boxRetornos');
@@ -384,8 +418,8 @@ function paginaCorrida(id) {
       data: n.data || '', ano, anual: n.anual, refratario: n.refratario,
       liga: liga ? liga.nome : n.liga, ligaId: liga ? liga.id : normLiga(n.liga),
       fs: (n.fs || '').trim().toUpperCase(), ops: n.ops, opsProdutos: n.opsProdutos, temperatura: n.temperatura,
-      // detalhes das OPs dos produtos vindos do Histórico de Corridas (Corridas → Buscar OPs do FS): ficam só os das OPs que continuam
-      produtos: ((orig && orig.produtos) || []).filter(p => n.opsProdutos.includes(p.op)),
+      // detalhes das OPs dos produtos vindos do Histórico de Corridas ("Atualizar do FS" ou Corridas → Buscar OPs do FS): ficam só os das OPs que continuam
+      produtos: (d.produtos || []).filter(p => n.opsProdutos.includes(p.op)),
       retornos: n.retornos, manuais: n.manuais, materiais: n.materiais,
       carga: ed.importada ? orig.carga : Math.round(calc.carga * 10) / 10,
       estimado: calc.estimado, real: n.real, lab: n.lab || {}, retornoGerado: n.retornoGerado || '', obs: n.obs || '',

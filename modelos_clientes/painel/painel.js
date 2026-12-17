@@ -1,8 +1,8 @@
 // =====================================================================
 //  modelos_clientes/painel/painel.js — Painel dos Modelos de clientes
 // =====================================================================
-import { esc, fmtData, icone } from '../../comum/casca.js?v=2.1.30';
-import { S, url, iniciarTela, mostrar, bt, parados, consertosAbertos, eventosOrdenados, linhaDoTempo, nomeCli, rotuloCli } from '../base_mcli.js?v=2.1.30';
+import { esc, fmtData, icone } from '../../comum/casca.js?v=2.1.31';
+import { S, url, iniciarTela, mostrar, bt, parados, consertosAbertos, eventosOrdenados, linhaDoTempo, nomeCli, rotuloCli } from '../base_mcli.js?v=2.1.31';
 
 iniciarTela({ menu: 'mcli-painel', desenhar: paginaPainel });
 

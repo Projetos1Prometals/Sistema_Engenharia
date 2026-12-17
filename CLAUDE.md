@@ -26,7 +26,7 @@ em português. Visão geral e passo a passo de instalação: `LEIA-ME.md`.
 
 ## Versão (cache do navegador)
 - **Um número só** para tudo: `VERSAO` em `comum/casca.js` = o `?v=` de **todos** os `import`, `<script>` e `<link>`
-  (hoje 2.1.30). Ao mudar qualquer .js/.css, suba a versão em todos de uma vez
+  (hoje 2.1.31). Ao mudar qualquer .js/.css, suba a versão em todos de uma vez
   (`sed -i -E "s/\?v=[0-9]+\.[0-9]+\.[0-9]+/?v=X.Y.Z/g"` nos .js/.html), para o navegador não misturar arquivos novos com
   antigos do cache (e `casca.js`/`banco.js` não virarem duas cópias, o que quebra o acesso carregado).
 
@@ -100,6 +100,8 @@ em português. Visão geral e passo a passo de instalação: `LEIA-ME.md`.
   # · OP · Cliente · Código · Descrição · Moldes · Peso); cada FS vai para a corrida com o mesmo FS (`numFs()`): `opsProdutos` +
   `produtos` (detalhes, mostrados em tabela na ficha; ao salvar ficam só os das OPs que continuam no campo). Avisa FS sem corrida,
   liga diferente e "N outra OP não aparece por causa da busca". O certificado novo (à mão ou automático) traz `opsProdutos` em OPs Itens.
+- **Atualizar do FS** (botão na ficha, pedido do usuário, 2026-12-17): o romaneio mudou no outro sistema → relê só aquele FS (`lerFsDaApi()`), troca
+  `opsProdutos` e `produtos` pelos de agora e diz o que entrou/saiu/mudou (`diferencaOps()`); só grava em "Salvar corrida". FS não achado, cancelado ou sem OPs: não mexe.
 - Tela Corridas mostra sempre **todas** (chips Aguardando análise, Fora da norma, Previstas e Histórico da planilha saíram, pedido do
   usuário, 2026-12-10); KPIs só contagem.
 - Listas de Corridas e de Retornos: em sequência do nº da corrida (ano, nº anual, maior primeiro). O retorno usa a corrida

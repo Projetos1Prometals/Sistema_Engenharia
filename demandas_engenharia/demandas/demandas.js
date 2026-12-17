@@ -5,12 +5,12 @@
 //  mostra (OP, Pedido, Cliente, Código, Descrição, Qtd, Liga). Sem data de entrega.
 //  Botões: Relatório da semana (relatorio.js), Atualizar do PCP (pcp.js) e Nova demanda (interna).
 // =====================================================================
-import * as banco from '../../comum/banco.js?v=2.1.30';
-import { aviso, janela, esc, icone, filtroDaTela } from '../../comum/casca.js?v=2.1.30';
-import { S, C, ED, COL, STATUS, iniciarTela, aoMudarDados, abrirDemanda, aplicarStatus, gravar, clone, colunaDe, camposPcp, norm, ultimoStatus, dm } from '../base_demandas.js?v=2.1.30';
-import { htmlLeitura, ligarLeitura } from '../../comum/api_prometals.js?v=2.1.30';
-import { lerColagem, lerDaApi, juntarComPcp } from '../pcp.js?v=2.1.30';
-import { abrirRelatorio } from '../relatorio.js?v=2.1.30';
+import * as banco from '../../comum/banco.js?v=2.1.31';
+import { aviso, janela, esc, icone, filtroDaTela } from '../../comum/casca.js?v=2.1.31';
+import { S, C, ED, COL, STATUS, iniciarTela, aoMudarDados, abrirDemanda, aplicarStatus, gravar, clone, colunaDe, camposPcp, norm, ultimoStatus, dm } from '../base_demandas.js?v=2.1.31';
+import { htmlLeitura, ligarLeitura } from '../../comum/api_prometals.js?v=2.1.31';
+import { lerColagem, lerDaApi, juntarComPcp } from '../pcp.js?v=2.1.31';
+import { abrirRelatorio } from '../relatorio.js?v=2.1.31';
 
 const f = filtroDaTela('demandas', { q: '', todasConcluidas: false });
 const MAX_CONCLUIDAS = 15;          // na coluna Concluído, só as mais recentes (o resto com "mostrar todas")

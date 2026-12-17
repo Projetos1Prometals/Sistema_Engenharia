@@ -2,14 +2,14 @@
 //  calculo_liga/retornos/retornos.js — tela Retornos
 //  Análise do laboratório (PDF) e saldo de cada retorno.
 // =====================================================================
-import * as banco from '../../comum/banco.js?v=2.1.30';
-import { aviso, janela, esc, num, fmtKg, fmtData, icone, podeEditar, endereco, filtroDaTela } from '../../comum/casca.js?v=2.1.30';
-import { LAB_1, LAB_2, LAB_FORA, LAB_TODOS, valorLab, numLab, ehND, COL, mesmaLiga, codigoRetornoDaCorrida, temAnalise, anoCorrida } from '../calculo.js?v=2.1.30';
-import { lerLaudo, lerLaudoOuAvisar } from '../laudo.js?v=2.1.30';
-import { criarCertificadosAuto, certsDoRetorno, certIntocado, opsAnaliseNosCerts, semMetaCert, COL_CERTS } from '../../certificados/auto.js?v=2.1.30';
-import { S, C, ED, ligaDe, semMeta, ent, entNum, optLigas, fmtComp, url, iniciarTela, aoMudarDados } from '../base_liga.js?v=2.1.30';
-import { htmlLeitura, ligarLeitura } from '../../comum/api_prometals.js?v=2.1.30';
-import { lerPatio, lerDaApi, juntarComRetornos, manualValendo } from '../patio.js?v=2.1.30';
+import * as banco from '../../comum/banco.js?v=2.1.31';
+import { aviso, janela, esc, num, fmtKg, fmtData, icone, podeEditar, endereco, filtroDaTela } from '../../comum/casca.js?v=2.1.31';
+import { LAB_1, LAB_2, LAB_FORA, LAB_TODOS, valorLab, numLab, ehND, COL, mesmaLiga, codigoRetornoDaCorrida, temAnalise, anoCorrida } from '../calculo.js?v=2.1.31';
+import { lerLaudo, lerLaudoOuAvisar } from '../laudo.js?v=2.1.31';
+import { criarCertificadosAuto, certsDoRetorno, certIntocado, opsAnaliseNosCerts, semMetaCert, COL_CERTS } from '../../certificados/auto.js?v=2.1.31';
+import { S, C, ED, ligaDe, semMeta, ent, entNum, optLigas, fmtComp, url, iniciarTela, aoMudarDados } from '../base_liga.js?v=2.1.31';
+import { htmlLeitura, ligarLeitura } from '../../comum/api_prometals.js?v=2.1.31';
+import { lerPatio, lerDaApi, juntarComRetornos, manualValendo } from '../patio.js?v=2.1.31';
 
 const f = filtroDaTela('retornos', { liga: '', q: '' });   // mostra sempre todos (os chips Com saldo, Sem peso, Sem análise e Zerados saíram a pedido do usuário, 2026-12-10)
 // Pátio de sucata e retorno (o outro sistema): S.patio = última lista lida (eng_config/patio; patio.js), lida em base_liga.js.

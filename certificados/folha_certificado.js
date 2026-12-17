@@ -5,7 +5,7 @@
 // =====================================================================
 
 // Análise química no padrão do laudo do laboratório (pedido do usuário, 2026-12-17): mesma ordem, Composição / Especificado / Resultado
-import { LAB_1, LAB_2, LAB_FORA, LAB_TODOS } from '../calculo_liga/calculo.js?v=2.1.30';
+import { LAB_1, LAB_2, LAB_FORA, LAB_TODOS } from '../calculo_liga/calculo.js?v=2.1.31';
 export const QALL = LAB_TODOS;
 
 // contenteditable "plaintext-only" quando o navegador aceita (não deixa colar formatação)

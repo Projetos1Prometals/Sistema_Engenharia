@@ -7,8 +7,8 @@
 //    #  OP  CLIENTE  CÓDIGO  DESCRIÇÃO  MOLDES  PESO  AÇÃO
 //    1  3622  AVELINO BRAGAGNOLO…  26SF5560-2  JOGO DE DISCO…  23  540,5 kg
 // =====================================================================
-import { hoje } from '../comum/casca.js?v=2.1.30';
-import { lerApi } from '../comum/api_prometals.js?v=2.1.30';
+import { hoje } from '../comum/casca.js?v=2.1.31';
+import { lerApi } from '../comum/api_prometals.js?v=2.1.31';
 
 const DIAS_API = 90;          // corridas dos últimos N dias
 const FS = /\bFS\s*-?\s*(\d{1,6})\b/i;
@@ -67,17 +67,42 @@ export function juntarComCorridas(blocos, corridas) {
   return { achadas, semCorrida };
 }
 
-// O mesmo que lerHistoricoFs(), pela API: corridas dos últimos 90 dias, menos as canceladas
-export async function lerDaApi() {
+const txt = v => String(v ?? '').trim();
+const produtosDaApi = c => (c.ops || []).filter(o => txt(o.op)).map(o => ({ op: txt(o.op), cliente: txt(o.cliente), codigo: txt(o.codigo), descricao: txt(o.descricao), moldes: +o.moldes || 0, peso: +o.peso || 0 }));
+async function corridasDaApi() {
   const d = new Date(hoje() + 'T12:00:00Z');
   d.setUTCDate(d.getUTCDate() - DIAS_API);
-  const { corridas = [] } = await lerApi('engCorridas', { de: d.toISOString().slice(0, 10), ate: hoje() });
-  const txt = v => String(v ?? '').trim();
+  return (await lerApi('engCorridas', { de: d.toISOString().slice(0, 10), ate: hoje() })).corridas || [];
+}
+// O mesmo que lerHistoricoFs(), pela API: corridas dos últimos 90 dias, menos as canceladas
+export async function lerDaApi() {
   const blocos = new Map();
-  for (const c of corridas) {
-    const n = numFs(c.fs);
-    const produtos = (c.ops || []).filter(o => txt(o.op)).map(o => ({ op: txt(o.op), cliente: txt(o.cliente), codigo: txt(o.codigo), descricao: txt(o.descricao), moldes: +o.moldes || 0, peso: +o.peso || 0 }));
+  for (const c of await corridasDaApi()) {
+    const n = numFs(c.fs), produtos = produtosDaApi(c);
     if (n && c.status !== 'CANCELADA' && produtos.length) blocos.set(n, { fs: c.fs, liga: txt(c.liga), produtos });
   }
   return { blocos, escondidas: 0, daApi: true };
+}
+
+// Só um FS (ficha da corrida → "Atualizar do FS"): { fs, liga, produtos }. Não achou, cancelada ou sem OPs: erro com o motivo
+// (a ficha não é mexida). FS com mais de 90 dias: segunda leitura, pelo número.
+export async function lerFsDaApi(fs) {
+  const n = numFs(fs), doFs = l => l.filter(c => numFs(c.fs) === n);
+  let cs = doFs(await corridasDaApi());
+  if (!cs.length) cs = doFs((await lerApi('engCorridas', { fs: 'FS-' + n.padStart(4, '0') })).corridas || []);
+  if (!cs.length) throw new Error('este FS não está no Histórico de Corridas do outro sistema');
+  const validas = cs.filter(c => c.status !== 'CANCELADA');
+  if (!validas.length) throw new Error('este FS está cancelado no outro sistema');
+  const c = validas.filter(x => produtosDaApi(x).length).pop();
+  if (!c) throw new Error('este FS está sem OPs no outro sistema');
+  return { fs: txt(c.fs), liga: txt(c.liga), produtos: produtosDaApi(c) };
+}
+
+// O que muda de uma lista de OPs para a outra: { entraram: [op], sairam: [op], mudaram: [op] (moldes, peso, código…), igual }
+export function diferencaOps(opsAntes, prodAntes, produtos) {
+  const agora = [...new Set(produtos.map(p => p.op))];
+  const da = (l, op) => textoProdutos((l || []).filter(p => p.op === op));
+  const entraram = agora.filter(o => !opsAntes.includes(o)), sairam = opsAntes.filter(o => !agora.includes(o));
+  const mudaram = agora.filter(o => opsAntes.includes(o) && da(prodAntes, o) !== da(produtos, o));
+  return { ops: agora, entraram, sairam, mudaram, igual: !entraram.length && !sairam.length && !mudaram.length };
 }
