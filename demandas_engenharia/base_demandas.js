@@ -15,8 +15,8 @@
 //  As do PCP entram pela API do PCP, "Atualizar do PCP" (pcp.js); as internas (layout,
 //  melhorias…) são criadas aqui. "O que foi feito" (andamentos sem auto) vai para o relatório.
 // =====================================================================
-import * as banco from '../comum/banco.js?v=2.1.28';
-import { montar, aviso, janela, esc, fmtData, hoje, podeEditar, podeVer, semAcesso, endereco, modoLeitura } from '../comum/casca.js?v=2.1.28';
+import * as banco from '../comum/banco.js?v=2.1.29';
+import { montar, aviso, janela, esc, fmtData, hoje, podeEditar, podeVer, semAcesso, endereco, modoLeitura } from '../comum/casca.js?v=2.1.29';
 
 export const COL = { demandas: 'eng_demandas', semanas: 'eng_demandas_semanas' };
 export const TELA = 'demandas';

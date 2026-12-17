@@ -3,15 +3,15 @@
 //  Busca pela OP (em qual corrida ela está), corrida, material, cliente…
 //  ?novo=<id da corrida> abre a janela "Novo certificado" já com a corrida.
 // =====================================================================
-import * as banco from '../../comum/banco.js?v=2.1.28';
-import { aviso, janela, esc, icone, parametro, filtroDaTela, ir } from '../../comum/casca.js?v=2.1.28';
-import { numeroCorrida } from '../../calculo_liga/calculo.js?v=2.1.28';
-import { criarCertificadosDe, retornosSemCertificado } from '../auto.js?v=2.1.28';
-import { FIXED, DEF, clone, hojeBR, abaFrom, setQuimica, SEC_AFTER_Q, shiftNum } from '../folha_certificado.js?v=2.1.28';
+import * as banco from '../../comum/banco.js?v=2.1.29';
+import { aviso, janela, esc, icone, parametro, filtroDaTela, ir } from '../../comum/casca.js?v=2.1.29';
+import { numeroCorrida } from '../../calculo_liga/calculo.js?v=2.1.29';
+import { criarCertificadosDe, retornosSemCertificado, mesmaCorrida } from '../auto.js?v=2.1.29';
+import { FIXED, DEF, clone, hojeBR, abaFrom, setQuimica, SEC_AFTER_Q, shiftNum } from '../folha_certificado.js?v=2.1.29';
 import {
-  S, C, ED, url, iniciarTela, aoMudarDados, norm, opTokens, primeiraLinha, uid, nextOrdem, maisRecente, corridaDe, nomeCorrida, descCorrida,
+  S, C, ED, url, iniciarTela, aoMudarDados, norm, opTokens, primeiraLinha, uid, nextOrdem, nomeLivre, maisRecente, corridaDe, nomeCorrida, descCorrida,
   analiseDaCorrida, quimicaDe, gravar, abrir, imprimir, baixarPdf, padraoOps, enterNasOps,
-} from '../base_certificados.js?v=2.1.28';
+} from '../base_certificados.js?v=2.1.29';
 
 const busca = filtroDaTela('certificados', { q: '' });
 busca.sel = new Set();
@@ -131,11 +131,12 @@ function paginaLista() {
     } else rb.innerHTML = linhas.length === 1 ? `1 certificado encontrado: <button class="chip" data-abrir="${esc(linhas[0].r.id)}">${esc(linhas[0].r.aba)}</button><span class="qtd">Enter abre</span>` : linhas.length ? `${linhas.length} certificados encontrados` : `<span class="txt-verm">Nada encontrado para “${esc(qv)}”</span>`;
     C.querySelector('#cnt').textContent = qv ? `${linhas.length} de ${S.certs.length} certificados` : `${S.certs.length} certificados`;
     const mostrar = linhas.slice(0, 400);
+    const nomes = new Map(); S.certs.forEach(c => { const k = norm(c.aba).trim(); if (k) nomes.set(k, (nomes.get(k) || 0) + 1); });
     C.querySelector('#tabela').innerHTML = !linhas.length ? `<div class="vazio">${S.certs.length ? 'Nenhum certificado corresponde à busca.' : 'Nenhum certificado ainda.' + (ED ? ' Clique em <b>Novo certificado</b> — ou, na ficha da corrida, em <b>Novo certificado</b> — ou traga os antigos em <a href="' + url('assinatura_backup') + '">Assinatura e backup</a>.' : '')}</div>` : `
       <table class="tab tab-cert"><thead><tr><th class="ck"><input type="checkbox" id="ckAll" title="Selecionar todos"></th><th>Corrida (aba)</th><th>OPs / Itens</th><th>Material</th><th>OP da liga</th><th>Cliente</th><th>Certificado nº</th><th>Emissão</th><th></th></tr></thead><tbody>
       ${mostrar.map(({ r, hit }) => { const certs = primeiraLinha(r.certNo); const cor = corridaDe(r.corridaId); return `<tr class="clic ${hit ? 'hit' : ''}" data-id="${esc(r.id)}">
         <td class="ck"><input type="checkbox" data-ck="${esc(r.id)}" ${busca.sel.has(r.id) ? 'checked' : ''}></td>
-        <td><b>${esc(r.aba || r.corrida)}</b>${r.mostrarQuimica === false ? '<div class="mut" style="font-size:11px">sem análise química</div>' : ''}${cor ? `<div class="mut" style="font-size:11px">${icone('chama')} corrida ${esc(numeroCorrida(cor))}</div>` : ''}</td>
+        <td><b>${esc(r.aba || r.corrida)}</b>${nomes.get(norm(r.aba).trim()) > 1 ? ' <span class="pilula lar" title="Há outro certificado com este mesmo nome: confira e exclua o que não vale">repetido</span>' : ''}${r.mostrarQuimica === false ? '<div class="mut" style="font-size:11px">sem análise química</div>' : ''}${cor ? `<div class="mut" style="font-size:11px">${icone('chama')} corrida ${esc(numeroCorrida(cor))}</div>` : ''}</td>
         <td class="ops">${esc(padraoOps(r.opsItens))}</td><td>${esc(r.material)}</td><td class="num"><b>${esc(r.opLiga)}</b></td>
         <td class="cli">${esc(r.cliente)}</td><td class="num">${esc(certs[0] || '')}${certs.length > 1 ? ` <small class="mut">+${certs.length - 1}</small>` : ''}</td>
         <td class="num">${esc(r.dataEmissao)}</td>
@@ -227,6 +228,14 @@ function novoCertificado(corridaId) {
       const corTxt = v('#nCor');
       if (!corTxt) { aviso('Informe a corrida / lote.', 'erro'); el.querySelector('#nCor').focus(); return false; }
       const cor = corridaDe(el.querySelector('#nCorr').value);
+      // um certificado por corrida: se já existe, abre o que existe
+      const iguais = S.certs.filter(x => mesmaCorrida(x, { corrida: corTxt, corridaId: cor ? cor.id : '' }));
+      const ja = iguais.find(x => x.abaAuto !== false) || iguais[0];
+      if (ja) {
+        if (!confirm(`Já existe o certificado "${ja.aba || ja.corrida}"${ja.cliente ? ' (' + String(ja.cliente).split('\n')[0] + ')' : ''}. Não crio outro com o mesmo código.\n\nAbrir o que já existe? (Para outro cliente da mesma corrida, use o botão Duplicar dele.)`)) return false;
+        abrir(ja.id);
+        return;
+      }
       const c = clone(DEF);
       const L = maisRecente();
       if (L) { FIXED.forEach(k => { if (L[k] !== undefined) c[k] = clone(L[k]); }); if (L.mostrarQuimica === false && /^\s*\d+\s*[—–-]/.test(c.tituloQuimica || '')) SEC_AFTER_Q.forEach(k => { c[k] = shiftNum(c[k], +1); }); }
@@ -235,7 +244,7 @@ function novoCertificado(corridaId) {
       if (!c.produtos.length) c.produtos = [{ titulo: '', linhas: ['Item: ', 'Quantidade(s): '] }];
       const a = analiseDaCorrida(cor);
       Object.assign(c, {
-        id: uid(), ordem: nextOrdem(), corrida: corTxt, aba: abaFrom(corTxt), abaAuto: true, material: v('#nMat'), opLiga: v('#nOpL'), opsItens: padraoOps(v('#nOps')),
+        id: uid(), ordem: nextOrdem(), corrida: corTxt, aba: nomeLivre(abaFrom(corTxt)), abaAuto: true, material: v('#nMat'), opLiga: v('#nOpL'), opsItens: padraoOps(v('#nOps')),
         dataEmissao: hojeBR(), dataAprovacao: hojeBR(), quimica: a ? quimicaDe(a.valores) : {}, corridaId: cor ? cor.id : '',
       });
       if (!el.querySelector('#nQuim').checked) setQuimica(c, false);

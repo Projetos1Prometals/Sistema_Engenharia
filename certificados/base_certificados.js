@@ -8,19 +8,19 @@
 //  (corrida, material, OP da liga e análise do laboratório já preenchidos)
 //  e a conferência usa as normas de "Ligas e normas".
 // =====================================================================
-import * as banco from '../comum/banco.js?v=2.1.28';
-import { montar, aviso, esc, fmtData, podeEditar, podeVer, semAcesso, endereco, ir } from '../comum/casca.js?v=2.1.28';
-import { COL as COL_LIGA, acharLiga, numeroCorrida, temAnalise, ELEMENTOS, ELEMENTOS_LAB_EXTRA } from '../calculo_liga/calculo.js?v=2.1.28';
-import { criarCertificadosAuto, codigoRetornoDoCert as codigoRetornoDoCertAuto } from './auto.js?v=2.1.28';
+import * as banco from '../comum/banco.js?v=2.1.29';
+import { montar, aviso, esc, fmtData, podeEditar, podeVer, semAcesso, endereco, ir } from '../comum/casca.js?v=2.1.29';
+import { COL as COL_LIGA, acharLiga, numeroCorrida, temAnalise, ELEMENTOS, ELEMENTOS_LAB_EXTRA } from '../calculo_liga/calculo.js?v=2.1.29';
+import { criarCertificadosAuto, repetidosEmBranco, nomeLivre as nomeLivreAuto, codigoRetornoDoCert as codigoRetornoDoCertAuto } from './auto.js?v=2.1.29';
 import {
   QALL, clone, parseNum, upgradeCert, certHTML, unidadesProdutos, produtosParte, rotuloPagina, certContinuacao,
-} from './folha_certificado.js?v=2.1.28';
+} from './folha_certificado.js?v=2.1.29';
 
 export const COL = { certs: 'eng_certificados' };
 export const CFG_ID = 'certificado';                       // eng_config/certificado → { assinatura }
 export const LOGO = banco.raiz('comum/logo.png');
 
-export const S = { certs: [], corridas: [], ligas: [], retornos: [], cfg: null, chegou: {} };
+export const S = { certs: [], corridas: [], ligas: [], retornos: [], cfg: null, chegou: {}, servidor: {} };
 export let C = null;
 export let ED = true;
 export const assinatura = () => (S.cfg && S.cfg.assinatura) || '';
@@ -43,16 +43,17 @@ export async function iniciarTela({ trilha, desenhar: d }) {
   C.innerHTML = '<div class="vazio">Carregando dados…</div>';
   desenhar = d;
   const erro = e => { C.innerHTML = `<div class="faixa verm">${e && /permission/i.test(e.code || e.message || '') ? 'Seu usuário não tem permissão para ver os certificados. Peça para a Engenharia liberar em Usuários e acessos.' : 'Erro ao ler o banco: ' + esc(e && (e.message || e.code))}</div>`; };
-  banco.ouvirColecao(COL.certs, l => { S.certs = l.map(upgradeCert); chegou('certs'); }, erro);
-  banco.ouvirColecao(COL_LIGA.corridas, l => { S.corridas = l; chegou('corridas'); }, erro);
-  banco.ouvirColecao(COL_LIGA.ligas, l => { S.ligas = l; chegou('ligas'); }, erro);
-  banco.ouvirColecao(COL_LIGA.retornos, l => { S.retornos = l; chegou('retornos'); }, erro);
+  banco.ouvirColecao(COL.certs, (l, i) => { S.certs = l.map(upgradeCert); chegou('certs', i); }, erro);
+  banco.ouvirColecao(COL_LIGA.corridas, (l, i) => { S.corridas = l; chegou('corridas', i); }, erro);
+  banco.ouvirColecao(COL_LIGA.ligas, (l, i) => { S.ligas = l; chegou('ligas', i); }, erro);
+  banco.ouvirColecao(COL_LIGA.retornos, (l, i) => { S.retornos = l; chegou('retornos', i); }, erro);
   banco.ouvirDoc(COL_LIGA.config, CFG_ID, d2 => { S.cfg = d2 || {}; chegou('cfg'); }, erro);
   return true;
 }
 
-function chegou(nome) {
+function chegou(nome, info) {
   S.chegou[nome] = true;
+  S.servidor[nome] = !info || !info.doCache;   // false = ainda é só a cópia guardada no navegador
   if (!['certs', 'corridas', 'ligas', 'retornos', 'cfg'].every(k => S.chegou[k])) return;
   if (!desenhado) { desenhado = true; window.scrollTo(0, 0); desenhar(); }
   else if (atualizarTela) atualizarTela();
@@ -62,8 +63,16 @@ function chegou(nome) {
 let criandoAuto = false;
 async function verCertificadosAuto() {
   if (!ED || criandoAuto) return;
+  // só com os dados confirmados pelo servidor: a cópia do navegador pode não ter o certificado que já existe
+  if (!['certs', 'corridas', 'ligas', 'retornos'].every(k => S.servidor[k])) return;
   criandoAuto = true;
   try {
+    const rep = repetidosEmBranco(S.certs, S.corridas);
+    if (rep.length) {
+      await banco.emLote(rep.map(c => ({ col: COL.certs, id: c.id, apagar: true })));
+      S.certs = S.certs.filter(c => !rep.some(x => x.id === c.id));
+      aviso(`Certificado repetido em branco retirado: ${rep.map(c => c.aba).join(', ')}.`);
+    }
     const novos = await criarCertificadosAuto(S, banco);
     if (novos.length) aviso(novos.length === 1 ? `Certificado criado para o retorno ${novos[0].criadoDoRetorno}.` : `${novos.length} certificados criados para os retornos com análise.`);
   } catch (e) { console.error('certificados automáticos', e); aviso('Não consegui criar o certificado automático (' + e.message + ').', 'erro'); }
@@ -104,6 +113,7 @@ export const fmtQ = v => (v == null || v === '' ? '' : String(v).replace('.', ',
 export const uid = () => 'n' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 export const nextOrdem = () => Math.max(Date.now(), S.certs.reduce((m, c) => Math.max(m, +c.ordem || 0), 0) + 1);
 export const maisRecente = () => S.certs.slice().sort((a, b) => (b.ordem || 0) - (a.ordem || 0))[0];
+export const nomeLivre = (aba, id) => nomeLivreAuto(aba, S.certs, id);   // nome que nenhum outro certificado usa
 export const corridaDe = id => S.corridas.find(c => c.id === id);
 export const nomeCorrida = c => `${c.refratario ?? '?'}-${c.anual ?? '?'}`;     // formato do certificado: "33-229"
 export const descCorrida = c => `${numeroCorrida(c)} · ${c.liga || '?'} · ${fmtData(c.data)}${(c.ops || []).length ? ' · OP ' + c.ops.join(', ') : ''}${c.fs ? ' · ' + c.fs : ''}`;
@@ -245,8 +255,10 @@ export function prepararImpressao(lista) {
   document.title = lista.length === 1 ? `Certificado ${lista[0].aba || ''}`.trim() : `Certificados (${lista.length})`;
   return area;
 }
+// Cópias com a análise atual do retorno: imprimir pela lista não pode sair com a análise antiga
+const comAnaliseAtual = lista => lista.filter(Boolean).map(r => { const c = clone(r); sincronizarQuimica(c); return c; });
 export async function imprimir(lista) {
-  lista = lista.filter(Boolean); if (!lista.length) return;
+  lista = comAnaliseAtual(lista); if (!lista.length) return;
   salvarPendente();
   const area = prepararImpressao(lista);
   await Promise.all([...area.querySelectorAll('img')].map(i => (i.decode ? i.decode().catch(() => {}) : null)));
@@ -303,7 +315,7 @@ export async function folhasEmImagem(r, escala = 3) {
   } finally { fimImpressao(); }
 }
 export async function baixarPdf(lista) {
-  lista = lista.filter(Boolean); if (!lista.length) return;
+  lista = comAnaliseAtual(lista); if (!lista.length) return;
   salvarPendente();
   aviso(lista.length === 1 ? 'Gerando o PDF…' : `Gerando ${lista.length} PDFs…`);
   try {

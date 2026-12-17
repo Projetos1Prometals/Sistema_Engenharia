@@ -26,7 +26,7 @@ em português. Visão geral e passo a passo de instalação: `LEIA-ME.md`.
 
 ## Versão (cache do navegador)
 - **Um número só** para tudo: `VERSAO` em `comum/casca.js` = o `?v=` de **todos** os `import`, `<script>` e `<link>`
-  (hoje 2.1.28). Ao mudar qualquer .js/.css, suba a versão em todos de uma vez
+  (hoje 2.1.29). Ao mudar qualquer .js/.css, suba a versão em todos de uma vez
   (`sed -i -E "s/\?v=[0-9]+\.[0-9]+\.[0-9]+/?v=X.Y.Z/g"` nos .js/.html), para o navegador não misturar arquivos novos com
   antigos do cache (e `casca.js`/`banco.js` não virarem duas cópias, o que quebra o acesso carregado).
 
@@ -159,7 +159,11 @@ Cada item de `corrida.retornos` é `{ codigo, kg, recarga }`:
 - Confere a corrida do PDF com o código do retorno / a corrida do certificado (pergunta se não bater). Não salva
   sozinho. **No retorno, o PDF fica anexado** (pedido do usuário, 2026-12-03): ao Salvar vai para
   `banco.salvarArquivo(retorno.laudo.chave)` (`laudo_…` em `eng_arquivos`; `retorno.laudo = {chave, nome, tamanho, em}`) e aparece
-  como pílula "PDF:" ao lado de "A análise também vai para" (clique abre; × tira). Ler outro PDF troca o anexo. No certificado não guarda.
+  como pílula "PDF:" ao lado de "A análise também vai para" (clique abre). Ler outro PDF troca o anexo e **toda** a análise (nada do arquivo
+  anterior fica). No certificado não guarda.
+- **Arquivo errado** (pedido do usuário, 2026-12-17): "Tirar arquivo e composição" limpa PDF, análise e nº do relatório (vale ao Salvar);
+  "Excluir…" pergunta (`perguntarExcluir()`): **só o arquivo e a composição** (grava na hora; o retorno continua, também se já usado em
+  corrida) ou **o retorno inteiro** (leva junto o certificado automático ainda em branco; o preenchido fica).
 - PDF escaneado (sem texto) não funciona: avisa para digitar à mão.
 
 ### Boletim impresso (Ctrl+P / "Imprimir boletim")
@@ -305,6 +309,12 @@ fundo branco, bordas pretas finas, cabeçalhos cinza.
   O retorno guarda `certificadoAuto` = id do certificado: excluído o certificado, **não** é criado de novo.
   Botão "Retornos sem certificado" (lista de Certificados): mostra **todos** os retornos com análise sem certificado
   (`retornosSemCertificado()`), inclusive da planilha e os de certificado excluído, para criar à mão (`criarCertificadosDe()`).
+- **Um certificado por corrida, nome sem repetir** (pedido do usuário, 2026-12-17; `auto.js`): `mesmaCorrida()` = mesmo nº (menos se ligados a
+  corridas diferentes). O automático tem id fixo `ret-<código>` (duas abas criando juntas gravam o mesmo) e só é criado na tela Certificados com dados do
+  servidor; "Novo certificado" de corrida que já tem um abre o existente (outro cliente = Duplicar); `nomeLivre()` põe " (2)". Repetido
+  **em branco** (`certIntocado()`) é apagado sozinho ao abrir Certificados (`repetidosEmBranco()`); os preenchidos só ganham o selo "repetido".
+  `cert.retorno` que não existe mais cai no de mesma corrida/número. Salvar o retorno já leva a análise aos certificados
+  (`levarAosCertificados()` / `opsAnaliseNosCerts()`, menos `quimicaManual`); imprimir/PDF sempre sai com a análise atual do retorno.
 - Análise do certificado: 20 elementos = `ELEMENTOS` + `ELEMENTOS_LAB_EXTRA` (P, Co, Pb, Sn, B, Mg, Fe),
   que também aparecem no resultado do laboratório da corrida.
 - Importa o backup .json do app antigo (`{sistema:'certificados-prometals', certs, assinatura}`) e liga

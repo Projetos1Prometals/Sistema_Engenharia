@@ -3,16 +3,16 @@
 //  na folha (salva sozinho ~0,7 s depois de parar de digitar).
 //  ?id=<id do certificado>   (&focar=certNo põe o cursor no campo)
 // =====================================================================
-import * as banco from '../../comum/banco.js?v=2.1.28';
-import { definirTrilha, aviso, janela, esc, fmtData, icone, endereco, parametro, ir } from '../../comum/casca.js?v=2.1.28';
-import { acharLiga, numeroCorrida, temAnalise } from '../../calculo_liga/calculo.js?v=2.1.28';
-import { lerLaudoOuAvisar } from '../../calculo_liga/laudo.js?v=2.1.28';
-import { QALL, clone, abaFrom, setPath, fmtNum, parseNum, setQuimica, certHTML } from '../folha_certificado.js?v=2.1.28';
+import * as banco from '../../comum/banco.js?v=2.1.29';
+import { definirTrilha, aviso, janela, esc, fmtData, icone, endereco, parametro, ir } from '../../comum/casca.js?v=2.1.29';
+import { acharLiga, numeroCorrida, temAnalise } from '../../calculo_liga/calculo.js?v=2.1.29';
+import { lerLaudoOuAvisar } from '../../calculo_liga/laudo.js?v=2.1.29';
+import { QALL, clone, hojeBR, abaFrom, setPath, fmtNum, parseNum, setQuimica, certHTML } from '../folha_certificado.js?v=2.1.29';
 import {
-  S, C, ED, COL, LOGO, assinatura, url, iniciarTela, aoMudarDados, norm, fmtQ, uid, nextOrdem, corridaDe, nomeCorrida, descCorrida,
+  S, C, ED, COL, LOGO, assinatura, url, iniciarTela, aoMudarDados, norm, fmtQ, uid, nextOrdem, nomeLivre, corridaDe, nomeCorrida, descCorrida,
   codigoRetornoDoCert, retornoDoCert, sincronizarQuimica, marcarManual, quimicaDe, conferir,
   padraoOps, enterNasOps, pendentes, agendarSalvar, salvarPendente, gravar, estadoSalvo, abrir, ESCALA_MIN, ALTURA_UTIL_PX, prepararImpressao, imprimir, baixarPdf,
-} from '../base_certificados.js?v=2.1.28';
+} from '../base_certificados.js?v=2.1.29';
 
 const ID = parametro('id');
 iniciarTela({
@@ -138,7 +138,7 @@ function paginaEditor(id, focar) {
       const el = e.target.closest('[data-f]'); if (!el) return;
       const f = el.dataset.f, t = lerTexto(el);
       if (t === '' && el.innerHTML !== '') el.innerHTML = '';
-      if (f === 'corrida' && cur.abaAuto) { cur.aba = abaFrom(t); C.querySelector('#aba').value = cur.aba; }
+      if (f === 'corrida' && cur.abaAuto) { cur.aba = nomeLivre(abaFrom(t), cur.id); C.querySelector('#aba').value = cur.aba; }
       setPath(cur, f, t);
       if (f.startsWith('quimica.')) marcarManual(cur, [f.slice(8)]);   // mudado no certificado: fica só aqui
       if (f === 'dataEmissao') { cur.dataAprovacao = t; const m = papel.querySelector('[data-mirror="dataEmissao"]'); if (m) m.textContent = t; }
@@ -226,6 +226,12 @@ function paginaEditor(id, focar) {
       }
     });
     C.querySelector('#aba').addEventListener('input', e => { cur.aba = e.target.value; cur.abaAuto = false; mexeu(); });
+    C.querySelector('#aba').addEventListener('change', e => {   // o nome não pode repetir
+      const livre = nomeLivre(cur.aba, cur.id);
+      if (livre === cur.aba) return;
+      aviso(`Já existe um certificado com o nome "${cur.aba}": este ficou "${livre}".`, 'erro');
+      cur.aba = livre; e.target.value = livre; mexeu();
+    });
     lado.addEventListener('change', e => {
       if (e.target.id === 'ligaSel') { cur.ligaRef = e.target.value; mexeu(); marcarConferencia(); pintarLado(); }
       if (e.target.id === 'chkSig') { cur.mostrarAssinatura = e.target.checked; mexeu(); pintarPapel(); }
@@ -246,7 +252,7 @@ function paginaEditor(id, focar) {
     C.querySelector('#btDup').onclick = () => {
       salvarPendente();
       const c = clone(cur);
-      Object.assign(c, { id: uid(), ordem: nextOrdem(), aba: (cur.aba || 'Certificado') + ' (cópia)', abaAuto: false, obs: '' });
+      Object.assign(c, { id: uid(), ordem: nextOrdem(), aba: nomeLivre((cur.aba || 'Certificado') + ' (cópia)'), abaAuto: false, obs: '' });
       gravar(c); if (!S.certs.some(x => x.id === c.id)) S.certs.push(c);
       aviso('Cópia criada — altere o que for preciso.');
       abrir(c.id);
@@ -278,7 +284,7 @@ function paginaEditor(id, focar) {
     marcarManual(cur, Object.keys(cur.quimica));   // veio do PDF direto no certificado: o retorno não sobrescreve
     cur.quimica = quimicaDe(r.analise);
     if (cur.mostrarQuimica === false) setQuimica(cur, true);
-    if (pref && !atual) { cur.corrida = pref; if (cur.abaAuto) { cur.aba = abaFrom(cur.corrida); C.querySelector('#aba').value = cur.aba; } }
+    if (pref && !atual) { cur.corrida = pref; if (cur.abaAuto) { cur.aba = nomeLivre(abaFrom(cur.corrida), cur.id); C.querySelector('#aba').value = cur.aba; } }
     mexeu(); pintarPapel(); pintarLado();
     const st2 = C.querySelector('#stLaudo');
     if (st2) st2.innerHTML = `<span class="txt-az">Lido: ${esc(f.name)} — ${Object.keys(cur.quimica).length} elementos${r.relatorio ? ' (certificado ' + esc(r.relatorio) + ')' : ''}.</span> Confira na folha.`;
@@ -352,7 +358,7 @@ function paginaEditor(id, focar) {
           if (!c) { aviso('Escolha a corrida.', 'erro'); return false; }
           cur.corridaId = c.id; if (cur.retorno === '-') cur.retorno = '';   // passa a seguir o retorno da corrida
           if (el.querySelector('#lPreencher').checked) {
-            cur.corrida = nomeCorrida(c); if (cur.abaAuto) { cur.aba = abaFrom(cur.corrida); C.querySelector('#aba').value = cur.aba; }
+            cur.corrida = nomeCorrida(c); if (cur.abaAuto) { cur.aba = nomeLivre(abaFrom(cur.corrida), cur.id); C.querySelector('#aba').value = cur.aba; }
             cur.material = c.liga || cur.material; cur.opLiga = (c.ops || []).join(' - ') || cur.opLiga;
           }
           mexeu(); pintarPapel(); pintarLado();
