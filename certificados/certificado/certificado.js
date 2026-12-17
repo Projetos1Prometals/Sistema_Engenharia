@@ -3,16 +3,16 @@
 //  na folha (salva sozinho ~0,7 s depois de parar de digitar).
 //  ?id=<id do certificado>   (&focar=certNo põe o cursor no campo)
 // =====================================================================
-import * as banco from '../../comum/banco.js?v=2.1.29';
-import { definirTrilha, aviso, janela, esc, fmtData, icone, endereco, parametro, ir } from '../../comum/casca.js?v=2.1.29';
-import { acharLiga, numeroCorrida, temAnalise } from '../../calculo_liga/calculo.js?v=2.1.29';
-import { lerLaudoOuAvisar } from '../../calculo_liga/laudo.js?v=2.1.29';
-import { QALL, clone, hojeBR, abaFrom, setPath, fmtNum, parseNum, setQuimica, certHTML } from '../folha_certificado.js?v=2.1.29';
+import * as banco from '../../comum/banco.js?v=2.1.30';
+import { definirTrilha, aviso, janela, esc, fmtData, icone, endereco, parametro, ir } from '../../comum/casca.js?v=2.1.30';
+import { acharLiga, numeroCorrida, temAnalise } from '../../calculo_liga/calculo.js?v=2.1.30';
+import { lerLaudoOuAvisar } from '../../calculo_liga/laudo.js?v=2.1.30';
+import { QALL, clone, hojeBR, abaFrom, setPath, fmtNum, parseNum, setQuimica, certHTML } from '../folha_certificado.js?v=2.1.30';
 import {
   S, C, ED, COL, LOGO, assinatura, url, iniciarTela, aoMudarDados, norm, fmtQ, uid, nextOrdem, nomeLivre, corridaDe, nomeCorrida, descCorrida,
   codigoRetornoDoCert, retornoDoCert, sincronizarQuimica, marcarManual, quimicaDe, conferir,
   padraoOps, enterNasOps, pendentes, agendarSalvar, salvarPendente, gravar, estadoSalvo, abrir, ESCALA_MIN, ALTURA_UTIL_PX, prepararImpressao, imprimir, baixarPdf,
-} from '../base_certificados.js?v=2.1.29';
+} from '../base_certificados.js?v=2.1.30';
 
 const ID = parametro('id');
 iniciarTela({
@@ -71,7 +71,7 @@ function paginaEditor(id, focar) {
     const ret = retornoDoCert(cur);
     if (ret && temAnalise(ret.analise)) for (const e of QALL) {
       const vc = parseNum((cur.quimica || {})[e]), vr = ret.analise[e] != null && ret.analise[e] !== '' ? +ret.analise[e] : null;
-      const igual = (vc == null || Number.isNaN(vc)) ? vr == null && !String((cur.quimica || {})[e] ?? '').trim() : vr != null && Math.abs(vc - vr) < 1e-9;
+      const igual = vc == null ? vr == null : Number.isNaN(vc) ? false : vr != null && Math.abs(vc - vr) < 1e-9;
       if (igual) continue;
       const td = papel.querySelector(`td[data-el="${e}"]`);
       if (td) { td.classList.add('dif'); td.title = (td.title ? td.title + ' · ' : '') + `Diferente do retorno ${ret.codigo}: ${vr != null ? fmtQ(vr) : 'sem valor'}`; }
@@ -185,7 +185,7 @@ function paginaEditor(id, focar) {
         pintarPapel(j > 0 ? `produtos.${i}.linhas.${j - 1}` : `produtos.${i}.titulo`);
       } else if (e.key === 'Escape') { el.blur(); }
       else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && el.dataset.el) {
-        const k = QALL.indexOf(el.dataset.el), t = e.key === 'ArrowDown' ? k + 10 : k - 10;
+        const k = QALL.indexOf(el.dataset.el), t = e.key === 'ArrowDown' ? k + 9 : k - 9;
         if (t >= 0 && t < QALL.length) { e.preventDefault(); focarCampo('quimica.' + QALL[t]); }
       }
     });
@@ -280,9 +280,9 @@ function paginaEditor(id, focar) {
     const atual = String(cur.corrida || '').replace(/\s/g, '').replace(/\//g, '-');
     if (pref && atual && atual !== pref && !confirm(`O PDF é da corrida ${pref}, mas este certificado é da corrida ${cur.corrida}.\n\nUsar a análise deste PDF mesmo assim?`)) { pintarLado(); return; }
     const temValores = Object.values(cur.quimica || {}).some(v => String(v).trim());
-    cur.quimica = quimicaDe(r.analise);
+    cur.quimica = quimicaDe(r);
     marcarManual(cur, Object.keys(cur.quimica));   // veio do PDF direto no certificado: o retorno não sobrescreve
-    cur.quimica = quimicaDe(r.analise);
+    cur.quimica = quimicaDe(r);
     if (cur.mostrarQuimica === false) setQuimica(cur, true);
     if (pref && !atual) { cur.corrida = pref; if (cur.abaAuto) { cur.aba = nomeLivre(abaFrom(cur.corrida), cur.id); C.querySelector('#aba').value = cur.aba; } }
     mexeu(); pintarPapel(); pintarLado();

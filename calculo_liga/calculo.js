@@ -8,6 +8,21 @@ export const ELEMENTOS = ['C', 'Si', 'Mn', 'Cr', 'Ni', 'V', 'Nb', 'Mo', 'S', 'Cu
 // Elementos que só aparecem no resultado do laboratório (e no certificado), não no cálculo da carga.
 // ELEMENTOS + ELEMENTOS_LAB_EXTRA = os 20 elementos do certificado de qualidade.
 export const ELEMENTOS_LAB_EXTRA = ['P', 'Co', 'Pb', 'Sn', 'B', 'Mg', 'Fe'];
+// Padrão do laboratório (Priner; pedido do usuário, 2026-12-17): a tabela em duas partes, nesta ordem, no retorno e no certificado.
+// B e Mg não fazem parte do padrão: só aparecem, no fim da 2ª parte, quando têm valor.
+export const LAB_1 = ['C', 'Si', 'Mn', 'P', 'S', 'Cr', 'Mo', 'Ni', 'Al'];
+export const LAB_2 = ['Co', 'Cu', 'Nb', 'Ti', 'V', 'W', 'Pb', 'Sn', 'Fe'];
+export const LAB_FORA = ['B', 'Mg'];
+export const LAB_TODOS = [...LAB_1, ...LAB_2, ...LAB_FORA];
+// Número do texto do laboratório: "0,0090" → 0.009 · "<0,0010" → 0.001 · "ND" → null
+export const numLab = t => { const s = String(t ?? '').replace(/\s/g, '').replace(/^[<>≤≥]/, '').replace(',', '.'); return /^\d+(\.\d+)?$/.test(s) ? +s : null; };
+export const ehND = t => /^\s*n\.?\s*d\.?\s*$/i.test(String(t ?? ''));
+// Valor como o laboratório escreveu ("0,0090", "ND"): analise = números (contas), analiseTexto = escrita do laudo (só vale se bater com o número)
+export function valorLab(r, e) {
+  const n = ((r && r.analise) || {})[e], t = ((r && r.analiseTexto) || {})[e];
+  if (n == null || n === '') return ehND(t) ? 'ND' : '';
+  return t && numLab(t) === +n ? t : String(n).replace('.', ',');
+}
 
 export const COL = {
   config: 'eng_config',
@@ -168,7 +183,7 @@ export function planoUnificarRetornos({ retornos, corridas, certs = [], ligas, i
       if (!m.liga && o.liga) m.liga = o.liga;
       if (!(+m.kgVerificado) && +o.kgVerificado) m.kgVerificado = +o.kgVerificado;
       if (+o.baixaPlanilha > (+m.baixaPlanilha || 0)) m.baixaPlanilha = +o.baixaPlanilha;
-      if (!temAnalise(m.analise) && temAnalise(o.analise)) { m.analise = o.analise; if (o.relatorio) m.relatorio = o.relatorio; }
+      if (!temAnalise(m.analise) && temAnalise(o.analise)) { m.analise = o.analise; m.analiseTexto = o.analiseTexto || {}; if (o.relatorio) m.relatorio = o.relatorio; }
       if (!m.relatorio && o.relatorio) m.relatorio = o.relatorio;
       if (!m.laudo && o.laudo) m.laudo = o.laudo;
       if (!m.corridaId && o.corridaId) { m.corridaId = o.corridaId; m.corridaRef = o.corridaRef; }

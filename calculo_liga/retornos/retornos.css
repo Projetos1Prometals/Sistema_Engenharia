@@ -1,1 +1,3 @@
 /* calculo_liga/retornos/retornos.css — estilos só desta tela (os comuns do módulo estão em ../calculo_liga.css) */
+.tab-lab{table-layout:fixed;min-width:760px;margin-bottom:8px} .tab-lab th:first-child{width:170px} .tab-lab input.ent{width:100%;min-width:0}
+.tab-lab th{text-transform:none}   /* Co não pode virar CO */

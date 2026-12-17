@@ -7,14 +7,14 @@
 //    O retorno guarda "certificadoAuto" para não criar de novo (nem se o
 //    certificado for excluído).
 // =====================================================================
-import { COL, acharLiga, temAnalise } from '../calculo_liga/calculo.js?v=2.1.29';
-import { DEF, FIXED, QALL, SEC_AFTER_Q, clone, hojeBR, abaFrom, shiftNum } from './folha_certificado.js?v=2.1.29';
+import { COL, acharLiga, temAnalise, valorLab } from '../calculo_liga/calculo.js?v=2.1.30';
+import { DEF, FIXED, QALL, SEC_AFTER_Q, clone, hojeBR, abaFrom, shiftNum } from './folha_certificado.js?v=2.1.30';
 
 export const COL_CERTS = 'eng_certificados';
-const fmtQ = v => (v == null || v === '' ? '' : String(v).replace('.', ','));
-export function quimicaDe(valores) {
+// Análise para a folha, escrita como no laudo ("0,0090", "ND"). r = { analise, analiseTexto } (retorno ou PDF lido)
+export function quimicaDe(r) {
   const q = {};
-  for (const e of QALL) if (valores && valores[e] != null && valores[e] !== '') q[e] = fmtQ(valores[e]);
+  for (const e of QALL) { const v = valorLab(r, e); if (v) q[e] = v; }
   return q;
 }
 
@@ -78,8 +78,8 @@ export function repetidosEmBranco(certs, corridas) {
 // Certificados que seguem o retorno
 export const certsDoRetorno = (codigo, dados) => (dados.certs || []).filter(c => codigoRetornoDoCert(c, dados) === codigo);
 // Leva a análise (nova ou apagada) do retorno para os certificados que o seguem, menos o que foi mudado à mão neles. Devolve ops de banco.emLote.
-export function opsAnaliseNosCerts(codigo, analise, dados, banco) {
-  const alvo = quimicaDe(analise), u = banco.usuario(), ops = [];
+export function opsAnaliseNosCerts(codigo, ret, dados, banco) {
+  const alvo = quimicaDe(ret), u = banco.usuario(), ops = [];
   for (const c of certsDoRetorno(codigo, dados)) {
     const man = c.quimicaManual || {}, q = { ...(c.quimica || {}) };
     let mudou = false;
@@ -115,7 +115,7 @@ function certificadoDoRetorno(r, { certs, ligas, corridas }) {
     opsItens: cor && (cor.opsProdutos || []).length ? cor.opsProdutos.join(' / ') : '',   // OPs dos produtos da corrida
     produtos: [{ titulo: '', linhas: ['Item: ', 'Quantidade(s): '] }],
     dataEmissao: hojeBR(), dataAprovacao: hojeBR(),
-    quimica: quimicaDe(r.analise), quimicaManual: {}, retorno: r.codigo, corridaId: cor ? cor.id : '',
+    quimica: quimicaDe(r), quimicaManual: {}, retorno: r.codigo, corridaId: cor ? cor.id : '',
     criadoDoRetorno: r.codigo,
   });
 }

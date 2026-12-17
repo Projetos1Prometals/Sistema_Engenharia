@@ -5,6 +5,8 @@
 //  Usa a biblioteca pdf.js, carregada só quando precisa. Funciona com PDF
 //  de texto (o que o laboratório manda); PDF escaneado (foto) não tem texto.
 // =====================================================================
+import { ehND } from './calculo.js?v=2.1.30';
+
 const PDFJS = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/';
 
 function carregarPdfJs() {
@@ -56,9 +58,9 @@ function linhas(itens, tol = 3) {
 }
 
 // Tabela "Composição (%peso)": linha de símbolos + linha "Resultado" logo abaixo.
-// Cada valor vai para o símbolo de x mais próximo.
+// Cada valor vai para o símbolo de x mais próximo. texto = como está escrito no laudo ("0,0090", "ND").
 function analiseDaPagina(itens) {
-  const analise = {};
+  const analise = {}, texto = {};
   const ls = linhas(itens);
   const cabecalhos = ls.map(l => ({ y: l.y, sim: l.itens.filter(i => SIMBOLOS.includes(i.t)) })).filter(l => l.sim.length >= 3);
   const rotulos = itens.filter(i => /^Resultado\b/i.test(i.t));
@@ -68,13 +70,15 @@ function analiseDaPagina(itens) {
     if (!r) continue;
     const prox = cabecalhos.filter(c => c.y < cab.y).sort((a, b) => b.y - a.y)[0];
     if (prox && r.y < prox.y) continue;       // o "Resultado" é da tabela de baixo
-    const valores = itens.filter(i => Math.abs(i.y - r.y) <= Math.max(6, r.h) && i !== r && numero(i.t) != null);
+    const valores = itens.filter(i => Math.abs(i.y - r.y) <= Math.max(6, r.h) && i !== r && (numero(i.t) != null || ehND(i.t)));
     for (const v of valores) {
       const s = cab.sim.reduce((a, b) => (Math.abs(b.x - v.x) < Math.abs(a.x - v.x) ? b : a));
-      if (Math.abs(s.x - v.x) < 40 && analise[s.t] == null) analise[s.t] = numero(v.t);
+      if (Math.abs(s.x - v.x) >= 40 || texto[s.t] != null) continue;
+      texto[s.t] = ehND(v.t) ? 'ND' : v.t.replace(/\s/g, '').replace('.', ',');
+      if (numero(v.t) != null) analise[s.t] = numero(v.t);
     }
   }
-  return analise;
+  return { analise, texto };
 }
 
 // Nº do certificado pela posição: o texto com número logo abaixo de "CERTIFICADO N.º: / Certificate Nr."
@@ -91,22 +95,23 @@ function numeroPelaPosicao(itens) {
   return cands.filter(i => Math.abs(i.y - y) <= 2).sort((a, b) => a.x0 - b.x0).map(i => i.t).join('').replace(/^[:\s]+/, '').trim();
 }
 
-// Lê o arquivo (File/Blob) e devolve { analise: {C: 0.51, …}, relatorio, emissao (AAAA-MM-DD), corrida: {refratario, anual}, laboratorio }
+// Lê o arquivo (File/Blob) e devolve { analise: {C: 0.51, …}, analiseTexto: {Co: "0,0090", Mo: "ND", …}, relatorio, emissao (AAAA-MM-DD), corrida: {refratario, anual}, laboratorio }
 export async function lerLaudo(arquivo) {
   const lib = await carregarPdfJs();
   const pdf = await lib.getDocument({ data: new Uint8Array(await arquivo.arrayBuffer()) }).promise;
-  let analise = {}, texto = '', numero = '';
+  let analise = {}, analiseTexto = {}, texto = '', numero = '';
   for (let p = 1; p <= pdf.numPages; p++) {
     const itens = await itensDaPagina(await pdf.getPage(p));
     if (!numero) numero = numeroPelaPosicao(itens);
     texto += '\n' + linhas(itens).map(l => l.itens.map(i => i.t).join(' ')).join('\n');
-    analise = { ...analiseDaPagina(itens), ...analise };
+    const a = analiseDaPagina(itens);
+    for (const e of Object.keys(a.texto)) if (analiseTexto[e] == null) { analiseTexto[e] = a.texto[e]; if (a.analise[e] != null) analise[e] = a.analise[e]; }
   }
   if (!texto.trim()) throw new Error('o PDF não tem texto (parece escaneado). Digite a análise à mão.');
   const m = (re, i = 1) => { const r = re.exec(texto); return r ? r[i].trim() : ''; };
   const corr = /CORRIDA\s*(\d+)\s*[-–—/]\s*(\d+)/i.exec(texto);
   return {
-    analise,
+    analise, analiseTexto,
     relatorio: numero || m(/\b(\d{3,}\.\d{3,}-\d+\/[A-Z]{2,}(?:-[A-Z]{2,})*)/)
       || m(/(?:Certificate\s*Nr\.?|CERTIFICADO\s*N\.?\s*[°º]?\s*:?)[\s\S]{0,80}?\b(\d[\w.\-/]{4,})/i),
     emissao: dataISO(m(/Emiss[aã]o[^\n]{0,60}?(\d{2}\/\d{2}\/\d{4})/i)),

@@ -4,11 +4,9 @@
 //  editável direto na folha (contenteditable) quando "ed" = true.
 // =====================================================================
 
-export const Q1 = ['C', 'Si', 'Mn', 'P', 'S', 'Cr', 'Mo', 'Ni', 'Al', 'Co'];
-export const Q1N = ['Carbono', 'Silício', 'Manganês', 'Fósforo', 'Enxofre', 'Cromo', 'Molibd.', 'Níquel', 'Alumínio', 'Cobalto'];
-export const Q2 = ['Cu', 'Nb', 'Ti', 'V', 'W', 'Pb', 'Sn', 'B', 'Mg', 'Fe'];
-export const Q2N = ['Cobre', 'Nióbio', 'Titânio', 'Vanádio', 'Tungst.', 'Chumbo', 'Estanho', 'Boro', 'Magnésio', 'Ferro'];
-export const QALL = Q1.concat(Q2);
+// Análise química no padrão do laudo do laboratório (pedido do usuário, 2026-12-17): mesma ordem, Composição / Especificado / Resultado
+import { LAB_1, LAB_2, LAB_FORA, LAB_TODOS } from '../calculo_liga/calculo.js?v=2.1.30';
+export const QALL = LAB_TODOS;
 
 // contenteditable "plaintext-only" quando o navegador aceita (não deixa colar formatação)
 export const CE = (() => { const d = document.createElement('div'); try { d.contentEditable = 'plaintext-only'; } catch (e) { /* */ } return d.contentEditable === 'plaintext-only' ? 'plaintext-only' : 'true'; })();
@@ -70,18 +68,20 @@ export function certHTML(r, ed, { assinatura = '', logo = '' } = {}) {
   const lab = (span, t) => `<td colspan="${span}" class="lab">${t}</td>`;
   const sec = (path, ph) => `<tr style="height:18pt">${cell(12, 'sec', path, ph)}</tr>`;
   const secF = t => `<tr style="height:18pt"><td colspan="12" class="sec">${t}</td></tr>`;
-  const qBlock = (els, names) => `
-    <tr style="height:21.75pt"><td colspan="2" class="q ql c">Elemento</td>${els.map(e => `<td class="q qs">${e}</td>`).join('')}</tr>
-    <tr style="height:10.5pt"><td colspan="2" class="q"></td>${names.map(n => `<td class="q qn">${n}</td>`).join('')}</tr>
-    <tr style="height:18pt"><td colspan="2" class="q ql">Conc. obtida (%)</td>${els.map(e => `<td class="q qv" data-el="${e}"${F('quimica.' + e, '')}>${V('quimica.' + e)}</td>`).join('')}</tr>`;
+  // 9 elementos + rótulo de 3 colunas (com B ou Mg preenchido, o rótulo cede a coluna)
+  const qLab = (els, pt, en, curto) => `<td colspan="${12 - els.length}" class="q ql">${els.length > 10 ? curto : pt}<small>${els.length > 10 ? '' : en}</small></td>`;
+  const qBlock = els => `
+    <tr style="height:16.75pt">${qLab(els, 'Composição (%peso)', 'Composition (weight %)', '% peso')}${els.map(e => `<td class="q qs">${e}</td>`).join('')}</tr>
+    <tr style="height:16.75pt">${qLab(els, 'Especificado', 'Specification', 'Especif.')}${els.map(() => '<td class="q qv">-</td>').join('')}</tr>
+    <tr style="height:16.75pt">${qLab(els, 'Resultado', 'Result', 'Resultado')}${els.map(e => `<td class="q qv" data-el="${e}"${F('quimica.' + e, '')}>${V('quimica.' + e)}</td>`).join('')}</tr>`;
   const sig = r.mostrarAssinatura !== false && assinatura ? `<img class="sig" src="${assinatura}" alt="">` : '';
   const quim = r.mostrarQuimica === false
     ? (ed ? `<tr class="qoff"><td colspan="12"><div class="qoffw"><span>Análise química <b>removida</b> deste certificado — não sai na impressão. Os valores continuam guardados.</span><button data-act="qOn" tabindex="-1">Incluir análise química</button></div></td></tr>` : '')
     : `<tr style="height:18pt">${ed ? cell(9, 'sec', 'tituloQuimica') + `<td colspan="3" class="sec qtog"><button data-act="qOff" tabindex="-1" title="Tirar a análise química deste certificado (os valores ficam guardados)">Remover do certificado</button></td>` : cell(12, 'sec', 'tituloQuimica')}</tr>
-    <tr style="height:12.75pt">${cell(12, 'met', 'metodo')}</tr>
-    ${qBlock(Q1, Q1N)}
+    <tr style="height:12.75pt">${cell(8, 'met', 'metodo')}<td colspan="4" class="met" style="text-align:right">ND: Não Detectado / Not Detected</td></tr>
+    ${qBlock(LAB_1)}
     <tr class="sp" style="height:3.75pt"><td colspan="12"></td></tr>
-    ${qBlock(Q2, Q2N)}`;
+    ${qBlock([...LAB_2, ...LAB_FORA.filter(e => String((r.quimica || {})[e] ?? '').trim())])}`;
   return `<table class="cert"><colgroup>${'<col>'.repeat(12)}</colgroup>
     <tr style="height:19.5pt"><td colspan="5" rowspan="3" class="logo"><img src="${logo}" alt="Prometals"></td><td colspan="7"></td></tr>
     <tr style="height:19.5pt">${cell(7, 'ttl', 'titulo')}</tr>

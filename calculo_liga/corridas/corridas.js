@@ -1,12 +1,12 @@
 // =====================================================================
 //  calculo_liga/corridas/corridas.js — tela Corridas (lista)
 // =====================================================================
-import * as banco from '../../comum/banco.js?v=2.1.29';
-import { esc, fmtKg, fmtData, icone, podeVer, filtroDaTela, janela, aviso } from '../../comum/casca.js?v=2.1.29';
-import { COL, mesmaLiga, conferir, numeroCorrida, statusCorrida, temAnalise, corridaPrevista, idLivre, corridaComNumero, lerOps, anoCorrida } from '../calculo.js?v=2.1.29';
-import { S, C, cfg, ligaDe, optLigas, url, iniciarTela, aoMudarDados, proximosNumeros, avancarContadores, semMeta } from '../base_liga.js?v=2.1.29';
-import { htmlLeitura, ligarLeitura } from '../../comum/api_prometals.js?v=2.1.29';
-import { lerHistoricoFs, lerDaApi, juntarComCorridas } from '../historico_fs.js?v=2.1.29';
+import * as banco from '../../comum/banco.js?v=2.1.30';
+import { esc, fmtKg, fmtData, icone, podeVer, filtroDaTela, janela, aviso } from '../../comum/casca.js?v=2.1.30';
+import { COL, mesmaLiga, conferir, numeroCorrida, statusCorrida, temAnalise, corridaPrevista, idLivre, corridaComNumero, lerOps, anoCorrida } from '../calculo.js?v=2.1.30';
+import { S, C, cfg, ligaDe, optLigas, url, iniciarTela, aoMudarDados, proximosNumeros, avancarContadores, semMeta } from '../base_liga.js?v=2.1.30';
+import { htmlLeitura, ligarLeitura } from '../../comum/api_prometals.js?v=2.1.30';
+import { lerHistoricoFs, lerDaApi, juntarComCorridas } from '../historico_fs.js?v=2.1.30';
 
 const f = filtroDaTela('corridas', { liga: '', q: '' });   // mostra sempre todas (os chips Aguardando, Fora da norma, Previstas e Histórico saíram a pedido do usuário, 2026-12-10)
 iniciarTela({ tela: 'corridas', trilha: ['Cálculo de Liga', 'Corridas'], desenhar });

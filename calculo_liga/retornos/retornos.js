@@ -2,14 +2,14 @@
 //  calculo_liga/retornos/retornos.js — tela Retornos
 //  Análise do laboratório (PDF) e saldo de cada retorno.
 // =====================================================================
-import * as banco from '../../comum/banco.js?v=2.1.29';
-import { aviso, janela, esc, num, fmtKg, fmtData, icone, podeEditar, endereco, filtroDaTela } from '../../comum/casca.js?v=2.1.29';
-import { ELEMENTOS, ELEMENTOS_LAB_EXTRA, COL, mesmaLiga, codigoRetornoDaCorrida, temAnalise, anoCorrida } from '../calculo.js?v=2.1.29';
-import { lerLaudoOuAvisar } from '../laudo.js?v=2.1.29';
-import { criarCertificadosAuto, certsDoRetorno, certIntocado, opsAnaliseNosCerts, semMetaCert, COL_CERTS } from '../../certificados/auto.js?v=2.1.29';
-import { S, C, ED, ligaDe, semMeta, ent, entNum, optLigas, fmtComp, url, iniciarTela, aoMudarDados } from '../base_liga.js?v=2.1.29';
-import { htmlLeitura, ligarLeitura } from '../../comum/api_prometals.js?v=2.1.29';
-import { lerPatio, lerDaApi, juntarComRetornos, manualValendo } from '../patio.js?v=2.1.29';
+import * as banco from '../../comum/banco.js?v=2.1.30';
+import { aviso, janela, esc, num, fmtKg, fmtData, icone, podeEditar, endereco, filtroDaTela } from '../../comum/casca.js?v=2.1.30';
+import { LAB_1, LAB_2, LAB_FORA, LAB_TODOS, valorLab, numLab, ehND, COL, mesmaLiga, codigoRetornoDaCorrida, temAnalise, anoCorrida } from '../calculo.js?v=2.1.30';
+import { lerLaudo, lerLaudoOuAvisar } from '../laudo.js?v=2.1.30';
+import { criarCertificadosAuto, certsDoRetorno, certIntocado, opsAnaliseNosCerts, semMetaCert, COL_CERTS } from '../../certificados/auto.js?v=2.1.30';
+import { S, C, ED, ligaDe, semMeta, ent, entNum, optLigas, fmtComp, url, iniciarTela, aoMudarDados } from '../base_liga.js?v=2.1.30';
+import { htmlLeitura, ligarLeitura } from '../../comum/api_prometals.js?v=2.1.30';
+import { lerPatio, lerDaApi, juntarComRetornos, manualValendo } from '../patio.js?v=2.1.30';
 
 const f = filtroDaTela('retornos', { liga: '', q: '' });   // mostra sempre todos (os chips Com saldo, Sem peso, Sem análise e Zerados saíram a pedido do usuário, 2026-12-10)
 // Pátio de sucata e retorno (o outro sistema): S.patio = última lista lida (eng_config/patio; patio.js), lida em base_liga.js.
@@ -74,7 +74,7 @@ function desenhar() {
     };
     const ch = new Map(lista.map(x => [x.r, chave(x.r)]));
     lista.sort((a, b) => { const A = ch.get(a.r), B = ch.get(b.r); return B.ano - A.ano || B.anual - A.anual || String(b.r._em || '').localeCompare(String(a.r._em || '')); });
-    const els = ['C', 'Si', 'Mn', 'Cr', 'Ni', 'V', 'Mo'];
+    const els = ['C', 'Si', 'Mn', 'Cr', 'Mo', 'Ni', 'V'];   // na ordem do laboratório
     C.querySelector('#tabela').innerHTML = !lista.length ? `<div class="vazio">${S.retornos.length ? 'Nenhum retorno com esses filtros.' : 'Nenhum retorno cadastrado. Importe a planilha em Configurações ou clique em Novo retorno.'}</div>` : `
       <table class="tab"><thead><tr><th>Retorno</th><th>Liga</th><th class="dir">Verificado (kg)</th><th class="dir">Usado (kg)</th><th class="dir">Saldo (kg)</th>${pt ? '<th>No pátio</th>' : ''}${els.map(e => `<th class="cen">${e}</th>`).join('')}<th>Relatório</th></tr></thead><tbody>
       ${lista.map(({ r, s }) => `<tr class="clic" data-cod="${esc(r.codigo)}">
@@ -83,7 +83,7 @@ function desenhar() {
         <td class="dir num mut">${fmtKg(s.usado + s.baixaPlanilha) || '0'}</td>
         <td class="dir num"><b class="${s.saldo > 0.05 ? 'txt-verde' : s.saldo < -0.05 ? 'txt-verm' : 'mut'}">${fmtKg(s.saldo)}</b></td>
         ${pt ? `<td style="white-space:nowrap">${celPatio(noPatio(r), r, s)}</td>` : ''}
-        ${els.map(e => `<td class="cen num">${r.analise && r.analise[e] != null ? fmtComp(r.analise[e]) : ''}</td>`).join('')}
+        ${els.map(e => `<td class="cen num">${(r.analiseTexto || {})[e] ? esc(valorLab(r, e)) : r.analise && r.analise[e] != null ? fmtComp(r.analise[e]) : ''}</td>`).join('')}
         <td class="mut">${esc(r.relatorio || '')}</td></tr>`).join('')}
       </tbody></table>`;
     // linha do pátio no cartão dos filtros + quadro do que está no pátio sem retorno no sistema (e a sucata)
@@ -92,8 +92,34 @@ function desenhar() {
     C.querySelector('#patioSem').innerHTML = pt && pt.semRetorno.length ? quadroSemRetorno(pt.semRetorno) : '';
   }
 
-  aoMudarDados(atualizar);
+  aoMudarDados(() => { atualizar(); escreverComoNoLaudo(); });
   atualizar();
+  escreverComoNoLaudo();
+}
+
+// Retornos com PDF lido antes de guardarmos a escrita do laudo ("0,0090", "ND"): relê o PDF anexado, uma vez por retorno.
+// Só completa a escrita (os números não mudam) e leva para os certificados que seguem o retorno.
+let releu = false;
+async function escreverComoNoLaudo() {
+  const falta = r => r && r.laudo && r.laudo.chave && !r.analiseTexto && temAnalise(r.analise);
+  if (releu || !ED || !S.servidor.retornos || !S.servidor.corridas || !S.retornos.some(falta)) return;
+  releu = true;
+  let certs = [];
+  if (podeEditar('certificados')) try { certs = await banco.lerColecao(COL_CERTS); } catch (e) { console.warn('certificados', e); return; }
+  for (const cod of S.retornos.filter(falta).map(r => r.codigo)) {
+    try {
+      const chave = S.retPorCod.get(cod).laudo.chave;
+      const blob = await banco.lerArquivo(chave);
+      if (!blob) continue;
+      const lido = await lerLaudo(blob);
+      const r = S.retPorCod.get(cod);
+      if (!falta(r) || r.laudo.chave !== chave) continue;   // mudou enquanto lia
+      const analiseTexto = {};
+      for (const e of LAB_TODOS) { const t = lido.analiseTexto[e], n = r.analise[e] ?? null; if (t && numLab(t) === n) analiseTexto[e] = t; }
+      const ret = { ...semMeta(r), analiseTexto };
+      await banco.emLote([{ col: COL.retornos, id: r.id, dados: ret }, ...opsAnaliseNosCerts(cod, ret, { certs, corridas: S.corridas, retornos: S.retornos }, banco)]);
+    } catch (e) { console.warn('escrita do laudo', cod, e); }   // sem internet: tenta na próxima vez que abrir a tela
+  }
 }
 
 // Célula "No pátio": recipientes (endereço) e kg lá; o saldo = isso − o que corridas lançadas depois da leitura usaram
@@ -212,7 +238,7 @@ async function perguntarExcluir(r, usado, aoTerminar) {
       ...(!usado ? [{ texto: 'O retorno inteiro', cls: 'perigo', acao: () => gravar(
         [{ col: COL.retornos, id: r.id, apagar: true }, ...vazios.map(c => ({ col: COL_CERTS, id: c.id, apagar: true }))], 'Retorno ' + r.codigo + ' excluído.') }] : []),
       ...(temArquivo ? [{ texto: 'Só o arquivo e a composição', cls: 'pri', acao: () => {
-        const ret = { ...semMeta(r), analise: {}, relatorio: '' }; delete ret.laudo;
+        const ret = { ...semMeta(r), analise: {}, relatorio: '' }; delete ret.laudo; delete ret.analiseTexto;
         return gravar([{ col: COL.retornos, id: r.id, dados: ret }, ...opsAnaliseNosCerts(r.codigo, {}, dados, banco)], 'Arquivo e composição apagados do retorno ' + r.codigo + '.');
       } }] : []),
     ],
@@ -230,9 +256,18 @@ async function levarAosCertificados(ret, mudouAnalise, antes) {
     else { c.retorno = ret.codigo; ops.push({ col: COL_CERTS, id: c.id, dados: semMetaCert(c) }); }
   }
   const retornos = [...S.retornos.filter(x => x.id !== ret.id && !(antes && x.codigo === antes.codigo)), ret];
-  if (mudouAnalise || antes) ops.push(...opsAnaliseNosCerts(ret.codigo, ret.analise, { certs, corridas: S.corridas, retornos }, banco));
+  if (mudouAnalise || antes) ops.push(...opsAnaliseNosCerts(ret.codigo, ret, { certs, corridas: S.corridas, retornos }, banco));
   if (ops.length) await banco.emLote(ops);
   return temAnalise(ret.analise) ? criarCertificadosAuto({ retornos: [ret], certs, corridas: S.corridas, ligas: S.ligas }, banco) : [];
+}
+
+// Tabela da análise no padrão do laudo (duas partes; B e Mg só quando têm valor)
+function tabelaLab(r) {
+  const rot = (pt, en) => `<td><b>${pt}</b><br><small class="mut">${en}</small></td>`;
+  const parte = els => `<div class="tab-wrap"><table class="tab tab-comp tab-lab"><thead><tr><th>Composição (%peso)</th>${els.map(e => `<th class="cen">${e}</th>`).join('')}</tr></thead><tbody>
+    <tr>${rot('Especificado', 'Specification')}${els.map(() => '<td class="cen mut">-</td>').join('')}</tr>
+    <tr>${rot('Resultado', 'Result')}${els.map(e => `<td>${ent(`data-el="${e}" autocomplete="off"`, valorLab(r, e))}</td>`).join('')}</tr></tbody></table></div>`;
+  return parte(LAB_1) + parte([...LAB_2, ...LAB_FORA.filter(e => valorLab(r, e))]) + '<p class="mut" style="font-size:12px;margin:4px 0 0">ND: Não Detectado / Not Detected</p>';
 }
 
 function editarRetorno(r) {
@@ -271,10 +306,7 @@ function editarRetorno(r) {
         <span id="pdfDoRet"></span>
         <span id="tirarBox"></span>
       </div>
-      <div class="tab-wrap"><table class="tab tab-comp"><thead><tr>${ELEMENTOS.map(e => `<th class="cen">${e}</th>`).join('')}</tr></thead>
-        <tbody><tr>${ELEMENTOS.map(e => `<td>${entNum(`data-el="${e}"`, (r.analise || {})[e])}</td>`).join('')}</tr></tbody></table></div>
-      <div class="tab-wrap" style="margin-top:6px"><table class="tab tab-comp" style="width:auto"><thead><tr><th><span class="mut" style="font-weight:500">Só no certificado</span></th>${ELEMENTOS_LAB_EXTRA.map(e => `<th class="cen">${e}</th>`).join('')}</tr></thead>
-        <tbody><tr><td></td>${ELEMENTOS_LAB_EXTRA.map(e => `<td>${entNum(`data-el="${e}"`, (r.analise || {})[e])}</td>`).join('')}</tr></tbody></table></div>
+      <div id="boxAnalise">${tabelaLab(r)}</div>
       <label class="campo" style="margin-top:12px">Observações<textarea class="ent" id="rObs">${esc(r.obs || '')}</textarea></label>
       ${!novo ? `<h4 style="margin:16px 0 6px">Uso nas corridas</h4>${s.usos.length ? `<table class="tab"><thead><tr><th>Corrida</th><th>Data</th><th class="dir">Solicitado (kg)</th><th class="dir">Recarga (kg)</th></tr></thead><tbody>
         ${s.usos.map(u => `<tr><td><a href="${url('ficha_corrida', { id: u.corridaId })}">${esc(u.numero)}</a></td><td>${fmtData(u.data)}</td><td class="dir num">${fmtKg(u.kg)}</td><td class="dir num">${u.recarga ? fmtKg(u.recarga) : ''}</td></tr>`).join('')}</tbody></table>` : '<p class="mut">Ainda não usado em corridas do sistema.</p>'}
@@ -292,10 +324,18 @@ function editarRetorno(r) {
         if (!codigo) { aviso('Informe o código do retorno.', 'erro'); return false; }
         const id = banco.idSeguro(codigo);
         if ((novo || id !== r.id) && S.retornos.some(x => x.id === id)) { aviso('Já existe um retorno com esse código.', 'erro'); return false; }
-        const analise = {};
-        el.querySelectorAll('[data-el]').forEach(i => { const v = num(i.value); if (v != null) analise[i.dataset.el] = v; });
+        // números para as contas + a escrita do laudo ("0,0090", "ND") para a tela e o certificado
+        const analise = {}, analiseTexto = {}, invalidos = [];
+        el.querySelectorAll('[data-el]').forEach(i => {
+          const t = i.value.trim().replace('.', ','), e = i.dataset.el, v = numLab(t);
+          if (!t || t === '-') return;
+          if (ehND(t)) analiseTexto[e] = 'ND';
+          else if (v != null) { analise[e] = v; analiseTexto[e] = t.replace(/\s/g, ''); }
+          else invalidos.push(`${e} "${i.value}"`);
+        });
+        if (invalidos.length) { aviso('Valor inválido na análise: ' + invalidos.join(', ') + '. Use um número ou ND.', 'erro'); return false; }
         const dados = { ...semMeta(r), codigo, liga: el.querySelector('#rLiga').value, relatorio: el.querySelector('#rRel').value.trim(),
-          kgVerificado: num(el.querySelector('#rKg').value) || 0, analise, obs: el.querySelector('#rObs').value, origem: r.origem || 'sistema' };
+          kgVerificado: num(el.querySelector('#rKg').value) || 0, analise, analiseTexto, obs: el.querySelector('#rObs').value, origem: r.origem || 'sistema' };
         if (laudo) dados.laudo = { chave: laudo.chave, nome: laudo.nome, tamanho: laudo.tamanho, em: laudo.em }; else delete dados.laudo;
         const ip = el.querySelector('#rPatio');
         if (ip && ip.dataset.voltar) delete dados.patioManual;
@@ -305,7 +345,7 @@ function editarRetorno(r) {
         if (cor) { dados.corridaId = cor.id; dados.corridaRef = { refratario: cor.refratario, anual: cor.anual }; }
         const antes = !novo && codigo !== r.codigo ? { codigo: r.codigo, retornos: S.retornos.slice() } : null;
         if (antes) delete dados.certificadoAuto;
-        const mudouAnalise = [...ELEMENTOS, ...ELEMENTOS_LAB_EXTRA].some(e => (analise[e] ?? null) !== ((r.analise || {})[e] ?? null));
+        const mudouAnalise = LAB_TODOS.some(e => valorLab(dados, e) !== valorLab(r, e));
         if (!novo && id !== r.id) banco.apagar(COL.retornos, r.id);
         banco.salvar(COL.retornos, id, dados);
         aviso('Retorno ' + codigo + ' salvo.');
@@ -349,7 +389,7 @@ function editarRetorno(r) {
           pintarPdf();
         };
       };
-      el.querySelectorAll('[data-el]').forEach(i => i.addEventListener('change', pintarPdf));
+      el.querySelector('#boxAnalise').addEventListener('change', pintarPdf);
       pintarPdf();
       el.querySelector('#arqLaudo').onchange = async e => {
         const f = e.target.files[0]; e.target.value = '';
@@ -366,7 +406,7 @@ function editarRetorno(r) {
         if (pref && !cod.value.trim() && !cod.readOnly) {
           cod.value = codigoRetornoDaCorrida(r2.corrida);   // só refratário-anual
         }
-        el.querySelectorAll('[data-el]').forEach(i => { const v = r2.analise[i.dataset.el]; i.value = v != null ? String(v).replace('.', ',') : ''; });   // nada do arquivo anterior fica
+        el.querySelector('#boxAnalise').innerHTML = tabelaLab(r2);   // nada do arquivo anterior fica
         el.querySelector('#rRel').value = r2.relatorio || '';   // nunca fica o nº de outro laudo
         pdfNovo = f;
         laudo = { chave: 'laudo_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), nome: f.name || 'laudo.pdf', tamanho: f.size, em: new Date().toISOString() };

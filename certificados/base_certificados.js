@@ -8,13 +8,13 @@
 //  (corrida, material, OP da liga e análise do laboratório já preenchidos)
 //  e a conferência usa as normas de "Ligas e normas".
 // =====================================================================
-import * as banco from '../comum/banco.js?v=2.1.29';
-import { montar, aviso, esc, fmtData, podeEditar, podeVer, semAcesso, endereco, ir } from '../comum/casca.js?v=2.1.29';
-import { COL as COL_LIGA, acharLiga, numeroCorrida, temAnalise, ELEMENTOS, ELEMENTOS_LAB_EXTRA } from '../calculo_liga/calculo.js?v=2.1.29';
-import { criarCertificadosAuto, repetidosEmBranco, nomeLivre as nomeLivreAuto, codigoRetornoDoCert as codigoRetornoDoCertAuto } from './auto.js?v=2.1.29';
+import * as banco from '../comum/banco.js?v=2.1.30';
+import { montar, aviso, esc, fmtData, podeEditar, podeVer, semAcesso, endereco, ir } from '../comum/casca.js?v=2.1.30';
+import { COL as COL_LIGA, acharLiga, numeroCorrida, temAnalise } from '../calculo_liga/calculo.js?v=2.1.30';
+import { quimicaDe, criarCertificadosAuto, repetidosEmBranco, nomeLivre as nomeLivreAuto, codigoRetornoDoCert as codigoRetornoDoCertAuto } from './auto.js?v=2.1.30';
 import {
   QALL, clone, parseNum, upgradeCert, certHTML, unidadesProdutos, produtosParte, rotuloPagina, certContinuacao,
-} from './folha_certificado.js?v=2.1.29';
+} from './folha_certificado.js?v=2.1.30';
 
 export const COL = { certs: 'eng_certificados' };
 export const CFG_ID = 'certificado';                       // eng_config/certificado → { assinatura }
@@ -127,7 +127,7 @@ export function retornoDoCert(c) { const cod = codigoRetornoDoCert(c); return co
 export function sincronizarQuimica(c) {
   const r = retornoDoCert(c);
   if (!r || !temAnalise(r.analise)) return false;
-  const alvo = quimicaDe(r.analise), man = c.quimicaManual || {};
+  const alvo = quimicaDe(r), man = c.quimicaManual || {};
   c.quimica = c.quimica || {};
   let mudou = false;
   for (const e of QALL) {
@@ -143,15 +143,11 @@ export const marcarManual = (c, els) => { c.quimicaManual = c.quimicaManual || {
 export function analiseDaCorrida(c) {
   if (!c) return null;
   const r = c.retornoGerado && S.retornos.find(x => x.codigo === c.retornoGerado);
-  if (r && temAnalise(r.analise)) return { valores: r.analise, fonte: 'análise do retorno ' + r.codigo };
-  if (temAnalise(c.real)) return { valores: c.real, fonte: 'resultado do laboratório da corrida' };
+  if (r && temAnalise(r.analise)) return { analise: r.analise, analiseTexto: r.analiseTexto, fonte: 'análise do retorno ' + r.codigo };
+  if (temAnalise(c.real)) return { analise: c.real, fonte: 'resultado do laboratório da corrida' };
   return null;
 }
-export function quimicaDe(valores) {
-  const q = {};
-  for (const e of [...ELEMENTOS, ...ELEMENTOS_LAB_EXTRA]) if (valores[e] != null && valores[e] !== '') q[e] = fmtQ(valores[e]);
-  return q;
-}
+export { quimicaDe };
 
 // Norma usada na conferência: a escolhida, ou a da liga da corrida, ou a do material
 export function ligaRef(r) {

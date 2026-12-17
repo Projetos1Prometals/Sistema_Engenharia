@@ -26,10 +26,10 @@
 .cert .prod + .prod{border-top:2px solid #F79646}
 .cert .pt,.cert .pl{font-weight:700;font-size:11pt;line-height:14pt;min-height:18pt;padding:2pt 3px}
 .cert .pt{color:#974706}
-.cert .q{background:#D9D9D9;border:1px solid #BFBFBF}
-.cert .qs{font-weight:700;font-size:10pt;text-align:center;vertical-align:bottom;padding-bottom:1px}
-.cert .qn{font-size:6.5pt;color:#595959;text-align:center;vertical-align:top;line-height:1;padding:0 1px}
-.cert .ql{font-weight:700;font-size:8pt}
+.cert .q{background:#fff;border:1px solid #BFBFBF}
+.cert .qs{font-weight:700;font-size:10pt;text-align:center}
+.cert .ql{font-weight:700;font-size:7.5pt;line-height:1}
+.cert .ql small{display:block;font-weight:400;font-size:6pt;line-height:1;margin-top:1.5px;color:#595959}
 .cert .qv{font-size:9pt;text-align:center;padding:0 1px}
 .cert .met{font-style:italic;font-size:7.5pt;color:#6E6E6E}
 .cert .sp td{padding:0;font-size:0;line-height:0}

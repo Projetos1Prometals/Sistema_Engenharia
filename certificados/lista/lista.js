@@ -3,15 +3,15 @@
 //  Busca pela OP (em qual corrida ela está), corrida, material, cliente…
 //  ?novo=<id da corrida> abre a janela "Novo certificado" já com a corrida.
 // =====================================================================
-import * as banco from '../../comum/banco.js?v=2.1.29';
-import { aviso, janela, esc, icone, parametro, filtroDaTela, ir } from '../../comum/casca.js?v=2.1.29';
-import { numeroCorrida } from '../../calculo_liga/calculo.js?v=2.1.29';
-import { criarCertificadosDe, retornosSemCertificado, mesmaCorrida } from '../auto.js?v=2.1.29';
-import { FIXED, DEF, clone, hojeBR, abaFrom, setQuimica, SEC_AFTER_Q, shiftNum } from '../folha_certificado.js?v=2.1.29';
+import * as banco from '../../comum/banco.js?v=2.1.30';
+import { aviso, janela, esc, icone, parametro, filtroDaTela, ir } from '../../comum/casca.js?v=2.1.30';
+import { numeroCorrida } from '../../calculo_liga/calculo.js?v=2.1.30';
+import { criarCertificadosDe, retornosSemCertificado, mesmaCorrida } from '../auto.js?v=2.1.30';
+import { FIXED, DEF, clone, hojeBR, abaFrom, setQuimica, SEC_AFTER_Q, shiftNum } from '../folha_certificado.js?v=2.1.30';
 import {
   S, C, ED, url, iniciarTela, aoMudarDados, norm, opTokens, primeiraLinha, uid, nextOrdem, nomeLivre, maisRecente, corridaDe, nomeCorrida, descCorrida,
   analiseDaCorrida, quimicaDe, gravar, abrir, imprimir, baixarPdf, padraoOps, enterNasOps,
-} from '../base_certificados.js?v=2.1.29';
+} from '../base_certificados.js?v=2.1.30';
 
 const busca = filtroDaTela('certificados', { q: '' });
 busca.sel = new Set();
@@ -245,7 +245,7 @@ function novoCertificado(corridaId) {
       const a = analiseDaCorrida(cor);
       Object.assign(c, {
         id: uid(), ordem: nextOrdem(), corrida: corTxt, aba: nomeLivre(abaFrom(corTxt)), abaAuto: true, material: v('#nMat'), opLiga: v('#nOpL'), opsItens: padraoOps(v('#nOps')),
-        dataEmissao: hojeBR(), dataAprovacao: hojeBR(), quimica: a ? quimicaDe(a.valores) : {}, corridaId: cor ? cor.id : '',
+        dataEmissao: hojeBR(), dataAprovacao: hojeBR(), quimica: a ? quimicaDe(a) : {}, corridaId: cor ? cor.id : '',
       });
       if (!el.querySelector('#nQuim').checked) setQuimica(c, false);
       gravar(c);
