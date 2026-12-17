@@ -3,16 +3,16 @@
 //  na folha (salva sozinho ~0,7 s depois de parar de digitar).
 //  ?id=<id do certificado>   (&focar=certNo põe o cursor no campo)
 // =====================================================================
-import * as banco from '../../comum/banco.js?v=2.1.32';
-import { definirTrilha, aviso, janela, esc, fmtData, icone, endereco, parametro, ir } from '../../comum/casca.js?v=2.1.32';
-import { acharLiga, numeroCorrida, temAnalise } from '../../calculo_liga/calculo.js?v=2.1.32';
-import { lerLaudoOuAvisar } from '../../calculo_liga/laudo.js?v=2.1.32';
-import { QALL, clone, hojeBR, abaFrom, setPath, fmtNum, parseNum, setQuimica, certHTML } from '../folha_certificado.js?v=2.1.32';
+import * as banco from '../../comum/banco.js?v=2.1.33';
+import { definirTrilha, aviso, janela, esc, fmtData, icone, endereco, parametro, ir } from '../../comum/casca.js?v=2.1.33';
+import { acharLiga, numeroCorrida, temAnalise } from '../../calculo_liga/calculo.js?v=2.1.33';
+import { lerLaudoOuAvisar } from '../../calculo_liga/laudo.js?v=2.1.33';
+import { QALL, clone, hojeBR, abaFrom, setPath, fmtNum, parseNum, setQuimica, certHTML } from '../folha_certificado.js?v=2.1.33';
 import {
   S, C, ED, COL, LOGO, assinatura, url, iniciarTela, aoMudarDados, norm, fmtQ, uid, nextOrdem, nomeLivre, corridaDe, nomeCorrida, descCorrida,
   codigoRetornoDoCert, retornoDoCert, sincronizarQuimica, marcarManual, quimicaDe, conferir,
   padraoOps, enterNasOps, pendentes, agendarSalvar, salvarPendente, gravar, estadoSalvo, abrir, ESCALA_MIN, ALTURA_UTIL_PX, prepararImpressao, imprimir, baixarPdf,
-} from '../base_certificados.js?v=2.1.32';
+} from '../base_certificados.js?v=2.1.33';
 
 const ID = parametro('id');
 iniciarTela({
@@ -115,7 +115,6 @@ function paginaEditor(id, focar) {
           ${s.fora.length || s.invalidos.length ? `<ul>${s.fora.map(o => `<li data-ir="${o.e}"><b>${o.e}</b> ${esc(o.raw)} <span>faixa ${fmtQ(o.mn)} a ${o.mx != null ? fmtQ(o.mx) : '—'}</span></li>`).join('')}${s.invalidos.map(o => `<li class="inv" data-ir="${o.e}"><b>${o.e}</b> “${esc(o.raw)}” <span>verifique</span></li>`).join('')}</ul>` : ''}</div>
       </div></div>
       ${ED ? `<div class="cartao"><h2>Opções</h2><div class="corpo">
-        <label class="opcao"><input type="checkbox" id="chkQuim" ${cur.mostrarQuimica !== false ? 'checked' : ''}> Incluir análise química</label>
         <label class="opcao"><input type="checkbox" id="chkSig" ${cur.mostrarAssinatura !== false ? 'checked' : ''}> Mostrar assinatura</label>${assinatura() ? '' : '<div class="faixa lar" style="margin:4px 0 10px;font-size:12.5px">Nenhuma assinatura cadastrada: o certificado sai sem a imagem. Cadastre em <a href="' + url('assinatura_backup') + '">Assinatura e backup</a>.</div>'}
         <button class="btn peq" id="btHoje">Data de emissão = hoje</button>
       </div></div>
@@ -220,7 +219,6 @@ function paginaEditor(id, focar) {
         case 'delLine': P[i].linhas.splice(j, 1); mexeu(); pintarPapel(); break;
         case 'up': if (i > 0) { [P[i - 1], P[i]] = [P[i], P[i - 1]]; mexeu(); pintarPapel(); } break;
         case 'down': if (i < P.length - 1) { [P[i + 1], P[i]] = [P[i], P[i + 1]]; mexeu(); pintarPapel(); } break;
-        case 'qOff': setQuimica(cur, false); mexeu(); pintarPapel(); pintarLado(); aviso('Análise química removida deste certificado (os valores ficam guardados).'); break;
         case 'qOn': setQuimica(cur, true); mexeu(); pintarPapel(); pintarLado(); break;
         case 'delProd': if (confirm(`Excluir o produto "${P[i].titulo || '(sem descrição)'}" deste certificado?`)) { P.splice(i, 1); mexeu(); pintarPapel(); } break;
       }
@@ -235,7 +233,6 @@ function paginaEditor(id, focar) {
     lado.addEventListener('change', e => {
       if (e.target.id === 'ligaSel') { cur.ligaRef = e.target.value; mexeu(); marcarConferencia(); pintarLado(); }
       if (e.target.id === 'chkSig') { cur.mostrarAssinatura = e.target.checked; mexeu(); pintarPapel(); }
-      if (e.target.id === 'chkQuim') { setQuimica(cur, e.target.checked); mexeu(); pintarPapel(); pintarLado(); }
       if (e.target.id === 'arqLaudo') { const f = e.target.files[0]; e.target.value = ''; lerPdfLaboratorio(f); }
     });
     lado.addEventListener('input', e => {

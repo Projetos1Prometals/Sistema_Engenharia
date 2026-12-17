@@ -26,7 +26,7 @@ em português. Visão geral e passo a passo de instalação: `LEIA-ME.md`.
 
 ## Versão (cache do navegador)
 - **Um número só** para tudo: `VERSAO` em `comum/casca.js` = o `?v=` de **todos** os `import`, `<script>` e `<link>`
-  (hoje 2.1.32). Ao mudar qualquer .js/.css, suba a versão em todos de uma vez
+  (hoje 2.1.33). Ao mudar qualquer .js/.css, suba a versão em todos de uma vez
   (`sed -i -E "s/\?v=[0-9]+\.[0-9]+\.[0-9]+/?v=X.Y.Z/g"` nos .js/.html), para o navegador não misturar arquivos novos com
   antigos do cache (e `casca.js`/`banco.js` não virarem duas cópias, o que quebra o acesso carregado).
 
@@ -165,8 +165,8 @@ Cada item de `corrida.retornos` é `{ codigo, kg, recarga }`:
   anterior fica). No certificado não guarda.
 - **Padrão do laboratório** (pedido do usuário, 2026-12-17), ordem dos elementos no retorno e no certificado: duas partes, `LAB_1` (C Si Mn P S Cr Mo Ni Al) e `LAB_2`
   (Co Cu Nb Ti V W Pb Sn Fe), valores **como no laudo** ("0,0090", "ND"). B e Mg (`LAB_FORA`)
-  só aparecem com valor. No **retorno**, a tabela é a do laudo (Composição / Especificado / Resultado); no **certificado** o visual é o de sempre
-  (cinza, nomes dos elementos, "Conc. obtida (%)") — o usuário não quis a estética mudada, só os elementos. `retorno.analise` = números (contas); `retorno.analiseTexto` = a escrita do laudo, usada só se bater com o número
+  só aparecem no retorno, com valor (no certificado nunca). No **retorno**, a tabela é a do laudo (Composição / Especificado / Resultado); no **certificado** o visual é o de sempre
+  (cinza, nomes dos elementos, "Conc. obtida (%)") — o usuário não quis a estética mudada, só os elementos; a análise é fixa, sem opção de remover. `retorno.analise` = números (contas); `retorno.analiseTexto` = a escrita do laudo, usada só se bater com o número
   (`valorLab()` em `calculo.js`). Retorno antigo com PDF anexado: `escreverComoNoLaudo()` relê o PDF ao abrir Retornos (só completa a escrita).
 - **Arquivo errado** (pedido do usuário, 2026-12-17): "Tirar arquivo e composição" limpa PDF, análise e nº do relatório (vale ao Salvar);
   "Excluir…" pergunta (`perguntarExcluir()`): **só o arquivo e a composição** (grava na hora; o retorno continua, também se já usado em

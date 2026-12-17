@@ -3,15 +3,15 @@
 //  Busca pela OP (em qual corrida ela está), corrida, material, cliente…
 //  ?novo=<id da corrida> abre a janela "Novo certificado" já com a corrida.
 // =====================================================================
-import * as banco from '../../comum/banco.js?v=2.1.32';
-import { aviso, janela, esc, icone, parametro, filtroDaTela, ir } from '../../comum/casca.js?v=2.1.32';
-import { numeroCorrida } from '../../calculo_liga/calculo.js?v=2.1.32';
-import { criarCertificadosDe, retornosSemCertificado, mesmaCorrida } from '../auto.js?v=2.1.32';
-import { FIXED, DEF, clone, hojeBR, abaFrom, setQuimica, SEC_AFTER_Q, shiftNum } from '../folha_certificado.js?v=2.1.32';
+import * as banco from '../../comum/banco.js?v=2.1.33';
+import { aviso, janela, esc, icone, parametro, filtroDaTela, ir } from '../../comum/casca.js?v=2.1.33';
+import { numeroCorrida } from '../../calculo_liga/calculo.js?v=2.1.33';
+import { criarCertificadosDe, retornosSemCertificado, mesmaCorrida } from '../auto.js?v=2.1.33';
+import { FIXED, DEF, clone, hojeBR, abaFrom, SEC_AFTER_Q, shiftNum } from '../folha_certificado.js?v=2.1.33';
 import {
   S, C, ED, url, iniciarTela, aoMudarDados, norm, opTokens, primeiraLinha, uid, nextOrdem, nomeLivre, maisRecente, corridaDe, nomeCorrida, descCorrida,
   analiseDaCorrida, quimicaDe, gravar, abrir, imprimir, baixarPdf, padraoOps, enterNasOps,
-} from '../base_certificados.js?v=2.1.32';
+} from '../base_certificados.js?v=2.1.33';
 
 const busca = filtroDaTela('certificados', { q: '' });
 busca.sel = new Set();
@@ -181,8 +181,7 @@ function novoCertificado(corridaId) {
       </div>
       <label class="campo" style="margin-top:12px">Copiar cliente, pedido e produtos de
         <select class="ent" id="nBase"><option value="">— Em branco —</option>${bases.map(c => `<option value="${esc(c.id)}">${esc(c.aba || c.corrida)}${c.cliente ? ' · ' + esc(String(c.cliente).slice(0, 40)) : ''}</option>`).join('')}</select>
-        <small class="mut">Nº do certificado e NF-e começam em branco. Datas = hoje. Os textos fixos (fabricante, declaração, aprovador…) vêm do último certificado.</small></label>
-      <label class="opcao" style="margin-top:12px"><input type="checkbox" id="nQuim" checked> Incluir análise química no certificado</label>`,
+        <small class="mut">Nº do certificado e NF-e começam em branco. Datas = hoje. Os textos fixos (fabricante, declaração, aprovador…) vêm do último certificado.</small></label>`,
     aoAbrir: el => {
       // OPs / Itens: digita a OP e Enter → separador para a próxima; sair do campo põe no padrão
       const nOps = el.querySelector('#nOps');
@@ -247,7 +246,6 @@ function novoCertificado(corridaId) {
         id: uid(), ordem: nextOrdem(), corrida: corTxt, aba: nomeLivre(abaFrom(corTxt)), abaAuto: true, material: v('#nMat'), opLiga: v('#nOpL'), opsItens: padraoOps(v('#nOps')),
         dataEmissao: hojeBR(), dataAprovacao: hojeBR(), quimica: a ? quimicaDe(a) : {}, corridaId: cor ? cor.id : '',
       });
-      if (!el.querySelector('#nQuim').checked) setQuimica(c, false);
       gravar(c);
       if (!S.certs.some(x => x.id === c.id)) S.certs.push(c);
       ir(url('certificado', { id: c.id, focar: 'certNo' }));   // espera a gravação antes de abrir

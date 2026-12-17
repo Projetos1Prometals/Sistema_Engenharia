@@ -7,8 +7,8 @@
 //    #  OP  CLIENTE  CÓDIGO  DESCRIÇÃO  MOLDES  PESO  AÇÃO
 //    1  3622  AVELINO BRAGAGNOLO…  26SF5560-2  JOGO DE DISCO…  23  540,5 kg
 // =====================================================================
-import { hoje } from '../comum/casca.js?v=2.1.32';
-import { lerApi } from '../comum/api_prometals.js?v=2.1.32';
+import { hoje } from '../comum/casca.js?v=2.1.33';
+import { lerApi } from '../comum/api_prometals.js?v=2.1.33';
 
 const DIAS_API = 90;          // corridas dos últimos N dias
 const FS = /\bFS\s*-?\s*(\d{1,6})\b/i;

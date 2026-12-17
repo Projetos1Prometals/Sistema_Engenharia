@@ -4,12 +4,13 @@
 //  editável direto na folha (contenteditable) quando "ed" = true.
 // =====================================================================
 
-import { ehND, LAB_1, LAB_2, LAB_FORA, LAB_TODOS } from '../calculo_liga/calculo.js?v=2.1.32';
+import { ehND, LAB_1, LAB_2 } from '../calculo_liga/calculo.js?v=2.1.33';
 
 // Quadro da análise: o visual é o do certificado de sempre (cinza, nomes, "Conc. obtida"); do laboratório vêm só os elementos,
-// a ordem deles e os valores como no laudo (pedido do usuário, 2026-12-17). B e Mg não são do laudo: só aparecem com valor.
-const NOMES = { C: 'Carbono', Si: 'Silício', Mn: 'Manganês', P: 'Fósforo', S: 'Enxofre', Cr: 'Cromo', Mo: 'Molibd.', Ni: 'Níquel', Al: 'Alumínio', Co: 'Cobalto', Cu: 'Cobre', Nb: 'Nióbio', Ti: 'Titânio', V: 'Vanádio', W: 'Tungst.', Pb: 'Chumbo', Sn: 'Estanho', Fe: 'Ferro', B: 'Boro', Mg: 'Magnésio' };
-export const QALL = LAB_TODOS;
+// a ordem deles e os valores como no laudo (pedido do usuário, 2026-12-17). B e Mg não são do laudo: não saem no certificado.
+// A análise é fixa (pedido do usuário, 2026-12-17): não há mais como remover; só os que já estavam sem ela podem incluí-la de volta.
+const NOMES = { C: 'Carbono', Si: 'Silício', Mn: 'Manganês', P: 'Fósforo', S: 'Enxofre', Cr: 'Cromo', Mo: 'Molibd.', Ni: 'Níquel', Al: 'Alumínio', Co: 'Cobalto', Cu: 'Cobre', Nb: 'Nióbio', Ti: 'Titânio', V: 'Vanádio', W: 'Tungst.', Pb: 'Chumbo', Sn: 'Estanho', Fe: 'Ferro' };
+export const QALL = [...LAB_1, ...LAB_2];
 
 // contenteditable "plaintext-only" quando o navegador aceita (não deixa colar formatação)
 export const CE = (() => { const d = document.createElement('div'); try { d.contentEditable = 'plaintext-only'; } catch (e) { /* */ } return d.contentEditable === 'plaintext-only' ? 'plaintext-only' : 'true'; })();
@@ -71,19 +72,20 @@ export function certHTML(r, ed, { assinatura = '', logo = '' } = {}) {
   const lab = (span, t) => `<td colspan="${span}" class="lab">${t}</td>`;
   const sec = (path, ph) => `<tr style="height:18pt">${cell(12, 'sec', path, ph)}</tr>`;
   const secF = t => `<tr style="height:18pt"><td colspan="12" class="sec">${t}</td></tr>`;
-  const qBlock = els => `
-    <tr style="height:21.75pt"><td colspan="${12 - els.length}" class="q ql c">Elemento</td>${els.map(e => `<td class="q qs">${e}</td>`).join('')}</tr>
-    <tr style="height:10.5pt"><td colspan="${12 - els.length}" class="q"></td>${els.map(e => `<td class="q qn">${NOMES[e]}</td>`).join('')}</tr>
-    <tr style="height:18pt"><td colspan="${12 - els.length}" class="q ql">${els.length > 10 ? 'Conc. (%)' : 'Conc. obtida (%)'}</td>${els.map(e => `<td class="q qv" data-el="${e}"${F('quimica.' + e, '')}>${V('quimica.' + e)}</td>`).join('')}</tr>`;
+  // tabela própria dentro da folha: rótulo da largura dos outros campos (2 colunas) e os 9 elementos dividem o resto
+  const qBlock = els => `<tr><td colspan="12" class="qtd"><table class="qt"><colgroup><col style="width:132px">${'<col>'.repeat(els.length)}</colgroup>
+    <tr style="height:21.75pt"><td class="q ql c">Elemento</td>${els.map(e => `<td class="q qs">${e}</td>`).join('')}</tr>
+    <tr style="height:10.5pt"><td class="q"></td>${els.map(e => `<td class="q qn">${NOMES[e]}</td>`).join('')}</tr>
+    <tr style="height:18pt"><td class="q ql">Conc. obtida (%)</td>${els.map(e => `<td class="q qv" data-el="${e}"${F('quimica.' + e, '')}>${V('quimica.' + e)}</td>`).join('')}</tr></table></td></tr>`;
   const sig = r.mostrarAssinatura !== false && assinatura ? `<img class="sig" src="${assinatura}" alt="">` : '';
   const temND = QALL.some(e => ehND((r.quimica || {})[e]));   // ND do laudo do laboratório: a legenda só sai se houver algum
   const quim = r.mostrarQuimica === false
     ? (ed ? `<tr class="qoff"><td colspan="12"><div class="qoffw"><span>Análise química <b>removida</b> deste certificado — não sai na impressão. Os valores continuam guardados.</span><button data-act="qOn" tabindex="-1">Incluir análise química</button></div></td></tr>` : '')
-    : `<tr style="height:18pt">${ed ? cell(9, 'sec', 'tituloQuimica') + `<td colspan="3" class="sec qtog"><button data-act="qOff" tabindex="-1" title="Tirar a análise química deste certificado (os valores ficam guardados)">Remover do certificado</button></td>` : cell(12, 'sec', 'tituloQuimica')}</tr>
+    : `<tr style="height:18pt">${cell(12, 'sec', 'tituloQuimica')}</tr>
     <tr style="height:12.75pt">${temND ? cell(8, 'met', 'metodo') + '<td colspan="4" class="met" style="text-align:right">ND: Não Detectado</td>' : cell(12, 'met', 'metodo')}</tr>
     ${qBlock(LAB_1)}
     <tr class="sp" style="height:3.75pt"><td colspan="12"></td></tr>
-    ${qBlock([...LAB_2, ...LAB_FORA.filter(e => String((r.quimica || {})[e] ?? '').trim())])}`;
+    ${qBlock(LAB_2)}`;
   return `<table class="cert"><colgroup>${'<col>'.repeat(12)}</colgroup>
     <tr style="height:19.5pt"><td colspan="5" rowspan="3" class="logo"><img src="${logo}" alt="Prometals"></td><td colspan="7"></td></tr>
     <tr style="height:19.5pt">${cell(7, 'ttl', 'titulo')}</tr>

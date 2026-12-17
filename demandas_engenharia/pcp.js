@@ -10,9 +10,9 @@
 //  linhas iguais, ex.: pedido 552 com dois "DESENVOLVIMENTO"). Pela API vem também o id único da linha
 //  (pcp.id, "IT-0123"), que vale mais que a chave.
 // =====================================================================
-import { hoje } from '../comum/casca.js?v=2.1.32';
-import { lerApi } from '../comum/api_prometals.js?v=2.1.32';
-import { norm } from './base_demandas.js?v=2.1.32';
+import { hoje } from '../comum/casca.js?v=2.1.33';
+import { lerApi } from '../comum/api_prometals.js?v=2.1.33';
+import { norm } from './base_demandas.js?v=2.1.33';
 
 // Com a coluna Prazo (tela do PCP): as outras são achadas pela posição dela (a última célula só
 // "dd/mm"), não contando da esquerda — a caixinha, o "—" da OP e a seleção começada no meio mudam a contagem.
